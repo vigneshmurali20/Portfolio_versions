@@ -11,6 +11,8 @@ import {
   aiIntro,
   aiPractices,
   aiTools,
+  currentProjects,
+  currentProjectsIntro,
   meta,
   nav,
   hero,
@@ -339,6 +341,22 @@ const renderAiLab = () => `
             <span class="ai-card__icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PRACTICE_ICONS[p.icon]}</svg></span>
             <h3>${esc(p.title)}</h3>
             <p>${esc(p.body)}</p>
+          </li>`,
+          )
+          .join('')}
+      </ul>
+    </div>
+    <div class="ai__now">
+      <h3 class="ai__group-title">${esc(currentProjectsIntro.title)}</h3>
+      <ul class="ai__now-grid">
+        ${currentProjects
+          .map(
+            (p, i) => `
+          <li class="ai-card ai-now" data-reveal data-tilt style="--i:${i}">
+            <span class="ai-now__status ai-now__status--${p.status}">${p.status === 'shipped' ? 'Shipped' : 'In progress'}</span>
+            <h3>${esc(p.title)}</h3>
+            <p>${esc(p.body)}</p>
+            <ul class="ai-now__tags">${p.tags.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
           </li>`,
           )
           .join('')}

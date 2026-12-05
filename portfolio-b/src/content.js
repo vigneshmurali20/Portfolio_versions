@@ -180,6 +180,35 @@ export const aiPractices = [
 
 // Platform icons. `si` is a Simple Icons key (resolved at build time);
 // `glyph` is a built-in icon for brands Simple Icons doesn't carry.
+// Shown in the AI lab under "Currently building". status: 'building' | 'shipped'.
+export const currentProjectsIntro = { eyebrow: 'Now', title: 'Currently building' };
+export const currentProjects = [
+  {
+    title: 'Founder avatar video system',
+    status: 'shipped',
+    body: 'A script becomes a near-realistic video of the founder\u2019s approved avatar, so videos ship even when the founder cannot shoot. A content system publishes to YouTube, LinkedIn and other social channels.',
+    tags: ['Avatar video', 'Content system', 'YouTube', 'LinkedIn'],
+  },
+  {
+    title: 'Menu optimisation with agents',
+    status: 'shipped',
+    body: 'AI agents optimise the e-commerce menus for four clients.',
+    tags: ['AI agents', 'E-commerce', 'Automation'],
+  },
+  {
+    title: 'RAG assistant for L1 support',
+    status: 'building',
+    body: 'Retrieval answers for the L1 support team and clients: is it a bug, or a feature the company just launched?',
+    tags: ['RAG', 'Support', 'Retrieval'],
+  },
+  {
+    title: 'Organisation second brain',
+    status: 'shipped',
+    body: 'A shared knowledge base for the whole company. It feeds the RAG assistant above.',
+    tags: ['Knowledge base', 'RAG'],
+  },
+];
+
 export const aiTools = [
   {
     group: 'Agentic coding',
@@ -305,6 +334,11 @@ export const experience = [
       'Built Omni CRM, a customer data, automation and sales CRM that Claude operates through 46 MCP tools, in 2 days.',
       'Built Agent Canvas, a drag-and-drop workspace for Claude agents with an MCP server, in 2 days.',
       'Integrating Jev & Laya locally: 8,000+ records mapped, uploaded and classified in under 30 seconds.',
+      // recent and current projects, see also `currentProjects`
+      'Built an avatar video and content system: every approved script becomes a video of the founder\u2019s own approved avatar, then publishes to YouTube, LinkedIn and other social channels.',
+      'Built an AI-agent menu optimisation system for the e-commerce menus of four clients.',
+      'Building a RAG assistant for the L1 support team and clients, so they can quickly tell whether an issue is a bug or a newly launched feature.',
+      'Built the organisation\u2019s second brain, closely tied to the RAG assistant.',
     ],
     skills: 'UI/UX Design, Product Design, Graphic Design, Design Engineering, AI Agents & MCP, Automation.',
   },
