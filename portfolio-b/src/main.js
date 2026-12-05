@@ -61,6 +61,36 @@ document.addEventListener('click', (e) => {
 const cursor = $('[data-cursor-el]');
 const cursorLabel = $('[data-cursor-label]');
 const cursorState = { label: '', hover: false };
+// false while the drone is flying in from the scan; the pointer takes over on docking
+let droneDocked = true;
+// the drone dives into the scan under the loader, then rises out of the depth and docks to the pointer
+function droneIntro() {
+  if (!(finePointer && cursor) || reduced) return { emerge() {} };
+  const ring = $('.cursor__ring', cursor), dot = $('.cursor__dot', cursor);
+  const W = innerWidth, H = innerHeight;
+  droneDocked = false;
+  cursor.style.zIndex = '190';
+  cursor.classList.remove('is-hidden');
+  gsap.set(dot, { opacity: 0 });
+  gsap.set(ring, { x: W / 2, y: H / 2, scale: 2.6, opacity: 0 });
+  gsap.timeline()
+    .to(ring, { opacity: 1, scale: 1, duration: 0.9, ease: 'power3.out' }, 0.15)
+    .to(ring, { scale: 0.05, duration: 1.5, ease: 'power2.in' }, 1.1)
+    .to(ring, { opacity: 0, duration: 0.5, ease: 'power1.in' }, 2.1);
+  return {
+    emerge() {
+      const tx = W * 0.5, ty = H * 0.56;
+      gsap.timeline({
+        onComplete: () => {
+          droneDocked = true;
+          cursor.style.zIndex = '';
+        },
+      })
+        .fromTo(ring, { x: W / 2, y: H / 2, scale: 0.05, opacity: 0 }, { x: tx, y: ty, scale: 1, opacity: 1, duration: 1.7, ease: 'power3.inOut' })
+        .to(dot, { opacity: 1, duration: 0.3 }, '-=0.2');
+    },
+  };
+}
 function setCursorLabel(text) {
   if (!cursor) return;
   cursorState.label = text || '';
@@ -78,7 +108,7 @@ if (finePointer && cursor) {
   window.addEventListener(
     'pointermove',
     (e) => {
-      if (e.pointerType !== 'mouse') return;
+      if (e.pointerType !== 'mouse' || !droneDocked) return;
       dx(e.clientX);
       dy(e.clientY);
       rx(e.clientX);
@@ -558,6 +588,7 @@ function runLoader() {
       heroIntro().progress(1);
     });
   }
+  const drone = droneIntro();
   const prog = { v: 0 };
   const fill = gsap.to(prog, {
     v: 90,
@@ -589,6 +620,7 @@ function runLoader() {
       .add(() => {
         root.classList.remove('is-loading');
         heroIntro();
+        drone.emerge();
       }, '-=0.55')
       .add(() => loader.remove());
     return tl;
