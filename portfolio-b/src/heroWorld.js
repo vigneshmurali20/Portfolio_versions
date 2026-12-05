@@ -1,208 +1,271 @@
-// Hero background layer: a chromatic point-cloud city that flies.
+// Hero background layer: a holographic city map seen from an oblique angle.
 //
-// One strip of towers, streets and neon streams past the camera. While the page
-// loads the camera runs at street level, down a boulevard between the towers;
-// when the loader lifts it climbs out over the rooftops and settles into the
-// aerial view behind the headline and portrait, still drifting forward.
+// A dense field of small translucent towers, with a taller downtown cluster, laid
+// out like a map: avenues, ring roads, a glowing river, neon routes and thin
+// beams rising into the dark. The top of the screen is left empty (a vacuum) so
+// the headline stays readable; the city fills the lower part end to end.
 //
-// Look: facades are scanned point clouds in cool blue-white, with warm and cyan
-// windows, magenta/orange signs, thin neon beams and a glowing river. The cloud
-// is drawn three times, once per colour channel, with each channel pushed a
-// little along the radius, which gives the chromatic fringing of a fast lens.
-// Everything is points, so the layer stays light and the copy stays readable.
+// Flight: while the page loads the camera skims low through the towers, and when
+// the loader lifts it climbs to the oblique view and keeps drifting forward.
+// Scrolling dives the camera back toward the rooftops as the city fades out.
+//
+// Everything is additive and unlit, three small draw calls: instanced boxes,
+// line segments (roads, routes, beams) and points (ground dots, river).
 //
 // Units: the scene lives in half the hero height (the field is scaled to it).
 // The camera sits 3.73 units in front of the origin with a 30deg fov.
 export function createHeroWorld({ THREE, scene, reduced }) {
   const field = new THREE.Group();
-  field.name = 'hero-chromatic-city';
+  field.name = 'hero-city-map';
   scene.add(field);
 
   const mobile = matchMedia('(max-width: 860px)').matches;
-  const budget = mobile ? 0.5 : 1;
-  const CAM = 1 / Math.tan(Math.PI / 12); // camera distance in units, 3.73
+  const CAM = 1 / Math.tan(Math.PI / 12);
 
   let seed = 20261205;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 
-  // ground plane XZ, towers up +Y, the strip runs away along -Z and wraps
-  const PITCH = 0.62, BLOCK = 0.44;
-  const COLS = mobile ? 11 : 17; // cell columns either side of the boulevard
-  const ROWS = mobile ? 30 : 42;
-  const L = ROWS * PITCH;
+  // map: XZ ground, towers up +Y. Z wraps so the flight never ends.
+  const P = mobile ? 0.13 : 0.085;            // block pitch
+  const W = mobile ? 6.4 : 10.6;              // map width  (x: -W/2..W/2)
+  const D = mobile ? 5.2 : 7.0;              // map depth  (z: -D/2..D/2), the wrap period
+  const COLS = Math.round(W / P), ROWS = Math.round(D / P);
+  const TAU = Math.PI * 2;
+  const riverX = (z) => 1.5 + 0.8 * Math.sin((TAU * z) / D) + 0.28 * Math.sin((TAU * 2 * z) / D + 1.1);
+  const DT = { x: 0.35, z: -0.1, r: 1.35 }; // downtown
 
-  const COOL = [0.55, 0.74, 1], ICE = [0.86, 0.94, 1], CYAN = [0.2, 0.85, 1];
-  const WARM = [1, 0.62, 0.28], MAG = [1, 0.28, 0.72], RED = [1, 0.25, 0.2];
-  const P = [], C = [], S = [], K = [];
-  // kind: 0 ground, 1 facade, 2 lit window, 3 roof, 4 streetlight, 5 river, 6 beam, 7 sign
-  const add = (x, y, z, v, kind, size = 1, tint = COOL) => {
-    P.push(x, y, z); C.push(v * tint[0], v * tint[1], v * tint[2]);
-    S.push(size * (0.75 + rnd() * 0.5)); K.push(kind);
+  const BLUE = [0.34, 0.66, 1], ICE = [0.78, 0.92, 1], CYAN = [0.12, 0.86, 1];
+  const YEL = [1, 0.86, 0.18], ORG = [1, 0.5, 0.2];
+
+  // ---------- towers ----------
+  const boxes = [];
+  for (let i = 0; i < COLS; i++) {
+    for (let j = 0; j < ROWS; j++) {
+      if (i % 9 === 0 || j % 8 === 0) continue; // avenues
+      const x = (i + 0.5) * P - W / 2, z = (j + 0.5) * P - D / 2;
+      if (Math.abs(x - riverX(z)) < 0.16) continue; // river
+      if (rnd() < 0.05) continue; // empty lots
+      const dd = Math.hypot((x - DT.x) / DT.r, (z - DT.z) / (DT.r * 0.9));
+      const core = Math.exp(-dd * dd * 1.6);
+      let h = 0.02 + rnd() * rnd() * 0.075 + core * rnd() * rnd() * 0.5;
+      if (core > 0.55 && rnd() < 0.08) h += 0.25 + rnd() * 0.25; // spires
+      const w = P * (0.62 + rnd() * 0.28), d = P * (0.62 + rnd() * 0.28);
+      const tall = Math.min(1, h / 0.34);
+      const t = tall > 0.5 ? ICE : rnd() < 0.07 ? CYAN : BLUE;
+      boxes.push([x, z, w, h, d, t[0], t[1], t[2], tall]);
+    }
+  }
+  const n = boxes.length;
+  const aPos = new Float32Array(n * 2), aDim = new Float32Array(n * 3), aTint = new Float32Array(n * 4);
+  boxes.forEach((b, k) => {
+    aPos.set([b[0], b[1]], k * 2); aDim.set([b[2], b[3], b[4]], k * 3); aTint.set([b[5], b[6], b[7], b[8]], k * 4);
+  });
+  const unit = new THREE.BoxGeometry(1, 1, 1);
+  unit.translate(0, 0.5, 0);
+  const boxGeo = new THREE.InstancedBufferGeometry();
+  boxGeo.index = unit.index;
+  boxGeo.setAttribute('position', unit.getAttribute('position'));
+  boxGeo.setAttribute('normal', unit.getAttribute('normal'));
+  boxGeo.setAttribute('uv', unit.getAttribute('uv'));
+  boxGeo.setAttribute('aPos', new THREE.InstancedBufferAttribute(aPos, 2));
+  boxGeo.setAttribute('aDim', new THREE.InstancedBufferAttribute(aDim, 3));
+  boxGeo.setAttribute('aTint', new THREE.InstancedBufferAttribute(aTint, 4));
+  boxGeo.instanceCount = n;
+
+  // ---------- lines: roads, rings, routes, beams ----------
+  const lv = [], lc = [], lz = [];
+  const seg = (x0, y0, z0, x1, y1, z1, c, a0, a1 = a0) => {
+    const zc = (z0 + z1) / 2;
+    lv.push(x0, y0, z0, x1, y1, z1);
+    lc.push(c[0], c[1], c[2], a0, c[0], c[1], c[2], a1);
+    lz.push(zc, zc);
   };
-
-  const sStep = 0.052 / Math.sqrt(budget), floor = 0.07;
-  const litTints = [WARM, WARM, WARM, CYAN, ICE, MAG];
-  const face = (ax, az, bx, bz, H, tone, lights) => {
-    const len = Math.hypot(bx - ax, bz - az);
-    for (let s = 0; s <= len; s += sStep) {
-      const t = s / len, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
-      for (let y = 0; y <= H; y += floor) {
-        if (rnd() < 0.24) continue; // scan dropout
-        const lit = lights && rnd() < 0.045;
-        if (lit) add(x, y, z, 1.15, 2, 1.7, litTints[(rnd() * litTints.length) | 0]);
-        else add(x, y, z, tone * (0.5 + rnd() * 0.4), 1, 1);
+  // avenues
+  for (let i = 0; i < COLS; i += 9) {
+    const x = i * P - W / 2;
+    for (let z = -D / 2; z < D / 2 - 0.01; z += 0.55) seg(x, 0.001, z, x, 0.001, z + 0.55, BLUE, 0.3);
+  }
+  for (let j = 0; j < ROWS; j += 8) {
+    const z = j * P - D / 2;
+    seg(-W / 2, 0.001, z, W / 2, 0.001, z, BLUE, 0.3);
+  }
+  // ring roads around downtown, and the river banks
+  [0.75, 1.5, 2.3].forEach((r, ri) => {
+    const steps = 140;
+    for (let s = 0; s < steps; s++) {
+      const a0 = (s / steps) * TAU, a1 = ((s + 1) / steps) * TAU;
+      const f = (a) => [DT.x + Math.cos(a) * r * 1.7, DT.z + Math.sin(a) * r * 1.15];
+      const p0 = f(a0), p1 = f(a1);
+      if (Math.abs(p0[1]) > D / 2 || Math.abs(p1[1]) > D / 2) continue;
+      seg(p0[0], 0.002, p0[1], p1[0], 0.002, p1[1], ri === 1 ? ICE : BLUE, ri === 1 ? 0.42 : 0.28);
+    }
+  });
+  for (const off of [-0.16, 0.16]) {
+    for (let z = -D / 2; z < D / 2 - 0.01; z += 0.1) seg(riverX(z) + off, 0.003, z, riverX(z + 0.1) + off, 0.003, z + 0.1, CYAN, 0.55);
+  }
+  // neon routes along the grid, yellow and orange
+  const route = (col, a, x, z, steps) => {
+    let dir = 0;
+    for (let s = 0; s < steps; s++) {
+      const len = P * (3 + ((rnd() * 5) | 0));
+      const nx = dir ? x + (rnd() < 0.5 ? len : -len) : x, nz = dir ? z : z + (rnd() < 0.5 ? len : -len);
+      if (Math.abs(nz) < D / 2 - 0.2 && Math.abs(nx) < W / 2 - 0.4) {
+        const dz = nz - z, parts = Math.max(1, Math.round(Math.abs(dz) / 0.5));
+        for (let q = 0; q < parts; q++) seg(x + (nx - x) * (q / parts), 0.004, z + dz * (q / parts), x + (nx - x) * ((q + 1) / parts), 0.004, z + dz * ((q + 1) / parts), col, a);
+        x = nx; z = nz;
       }
-    }
-    for (let y = 0; y <= H; y += floor * 0.5) { // hard edges read brightest
-      add(ax, y, az, tone * 1.15, 1, 1.05);
-      add(bx, y, bz, tone * 1.15, 1, 1.05);
+      dir ^= 1;
     }
   };
+  route(YEL, 0.8, -1.2, 0.6, 16); route(YEL, 0.7, 2.1, 1.3, 12); route(ORG, 0.6, -2.8, -0.8, 12); route(YEL, 0.7, 0.8, -1.9, 12);
+  // beams: from the tallest roofs, and a few free-standing needles into the dark
+  boxes.forEach((b) => { if (b[3] > 0.33 && rnd() < 0.55) seg(b[0], b[3], b[1], b[0], b[3] + 0.3 + rnd() * 0.5, b[1], ICE, 0.7, 0); });
+  for (let k = 0; k < 16; k++) { const x = (rnd() - 0.5) * W * 0.9, z = (rnd() - 0.5) * D * 0.9; seg(x, 0, z, x, 0.9 + rnd() * 0.7, z, ICE, 0.5, 0); }
+  const lineGeo = new THREE.BufferGeometry();
+  lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(lv, 3));
+  lineGeo.setAttribute('aCol', new THREE.Float32BufferAttribute(lc, 4));
+  lineGeo.setAttribute('aC', new THREE.Float32BufferAttribute(lz, 1));
 
-  const signs = [];
-  const building = (x0, z0, w, d, H) => {
-    const tone = 0.78 + Math.min(0.5, H * 0.3);
-    face(x0, z0, x0 + w, z0, H, tone * 0.8, H > 0.25);       // back
-    face(x0, z0 + d, x0 + w, z0 + d, H, tone, H > 0.25);     // front, toward the camera
-    face(x0, z0, x0, z0 + d, H, tone * 0.85, H > 0.25);      // left
-    face(x0 + w, z0, x0 + w, z0 + d, H, tone * 0.85, H > 0.25); // right
-    const rs = 0.1 / Math.sqrt(budget);
-    for (let a = 0; a <= w; a += rs) for (let b = 0; b <= d; b += rs) {
-      if (rnd() < 0.4) continue;
-      const edge = a < rs || b < rs || a > w - rs || b > d - rs;
-      add(x0 + a, H, z0 + b, edge ? tone : tone * 0.4, 3, edge ? 1.05 : 0.8);
-    }
-    // neon beam from the tallest roofs, like the antennas in the reference
-    if (H > 1.35 && rnd() < 0.7) {
-      const bx = x0 + w / 2, bz = z0 + d / 2, top = H + 0.9 + rnd() * 1.2;
-      for (let y = H; y <= top; y += 0.04) add(bx, y, bz, 0.9 * (1 - (y - H) / (top - H) * 0.6), 6, 1.1, rnd() < 0.5 ? CYAN : ICE);
-    }
-    // a glowing sign on some faces that look onto the boulevard
-    if (H > 0.5 && rnd() < 0.18 && Math.abs(x0 + w / 2) < 3.2) signs.push({ x: x0 + w / 2, z: z0 + d + 0.002, y: H * (0.35 + rnd() * 0.4) });
-  };
-
-  for (let gx = -COLS; gx <= COLS; gx++) {
-    if (gx === 0) continue; // the boulevard
-    for (let gz = 0; gz < ROWS; gz++) {
-      const cx = gx * PITCH, cz = -gz * PITCH;
-      const ax = Math.abs(cx);
-      if (rnd() < 0.06 + ax * 0.012) continue; // empty lots
-      const peak = Math.exp(-(ax * ax) / 11);
-      const w = BLOCK * (0.72 + rnd() * 0.26), d = BLOCK * (0.72 + rnd() * 0.26);
-      let H = 0.05 + rnd() * 0.13 + peak * (0.35 + rnd() * 1.15) * (rnd() < 0.85 ? 1 : 0.35);
-      if (ax < 4.8 && rnd() < 0.045) H += 1.3 + rnd() * 1.1; // hero towers
-      building(cx - w / 2, cz - d / 2, w, d, H);
-    }
+  // ---------- points: ground dots, river glow ----------
+  const pv = [], pc = [], ps = [];
+  for (let i = 0; i < COLS; i++) for (let j = 0; j < ROWS; j++) {
+    if (rnd() < 0.35) continue;
+    pv.push(i * P - W / 2, 0, j * P - D / 2); pc.push(...BLUE, 0.28 + rnd() * 0.2); ps.push(0.7);
   }
-  for (const s of signs) {
-    const tint = [MAG, WARM, CYAN, RED][(rnd() * 4) | 0], sw = 0.12 + rnd() * 0.1, sh = 0.2 + rnd() * 0.3;
-    for (let a = 0; a <= sw; a += 0.022) for (let b = 0; b <= sh; b += 0.022) add(s.x - sw / 2 + a, s.y + b, s.z, 1.1, 7, 1.5, tint);
+  for (let k = 0; k < (mobile ? 1600 : 3600); k++) {
+    const z = (rnd() - 0.5) * D, x = riverX(z) + (rnd() - 0.5) * 0.3;
+    pv.push(x, 0.004, z); pc.push(...CYAN, 0.5 + rnd() * 0.5); ps.push(1.2 + rnd() * 0.8);
   }
+  const ptGeo = new THREE.BufferGeometry();
+  ptGeo.setAttribute('position', new THREE.Float32BufferAttribute(pv, 3));
+  ptGeo.setAttribute('aCol', new THREE.Float32BufferAttribute(pc, 4));
+  ptGeo.setAttribute('aSize', new THREE.Float32BufferAttribute(ps, 1));
 
-  // ground scan, the boulevard's lamps and lane marks, and the neon river
-  for (let i = 0; i < Math.round(9000 * budget); i++) add((rnd() - 0.5) * 2 * COLS * PITCH, 0, -rnd() * L, 0.3 + rnd() * 0.25, 0, 0.9);
-  for (let z = 0; z > -L; z -= 0.32) {
-    for (const x of [-0.27, 0.27]) add(x, 0.12, z, 1.3, 4, 2.3, WARM);
-    for (let k = 0; k < 6; k++) add(0, 0.002, z - k * 0.025, 0.8, 1, 0.9, ICE);
-  }
-  const riverX = (z) => 3.1 + Math.sin(z * 0.55) * 0.9 + Math.sin(z * 1.7) * 0.18;
-  for (let z = 0; z > -L; z -= 0.012 / Math.sqrt(budget)) {
-    const w = 0.1 + Math.sin(z * 0.9) * 0.035;
-    for (let k = 0; k < 3; k++) add(riverX(z) + (rnd() - 0.5) * w, 0.004, z, 0.9 + rnd() * 0.5, 5, 1.35, CYAN);
-  }
-
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-  geometry.setAttribute('aColor', new THREE.Float32BufferAttribute(C, 3));
-  geometry.setAttribute('aSize', new THREE.Float32BufferAttribute(S, 1));
-  geometry.setAttribute('aKind', new THREE.Float32BufferAttribute(K, 1));
-
+  // ---------- shaders ----------
   const shared = {
-    uTime: { value: 0 }, uPx: { value: 1 }, uShift: { value: 0 }, uL: { value: L }, uDist: { value: 1000 },
-    uAppear: { value: reduced ? 1 : 0 }, uMask: { value: 0 }, uFade: { value: 1 }, uCA: { value: 0.02 }, uGain: { value: 1 },
+    uTime: { value: 0 }, uPx: { value: 1 }, uShift: { value: 0 }, uL: { value: D }, uDist: { value: 1000 },
+    uAppear: { value: reduced ? 1 : 0 }, uMask: { value: 0 }, uFade: { value: 1 }, uGain: { value: 1 },
+    uVac: { value: 1 },
   };
-  const vertexShader = `
+  const head = `
     uniform float uTime; uniform float uPx; uniform float uShift; uniform float uL; uniform float uDist;
-    uniform float uAppear; uniform float uMask; uniform float uFade; uniform float uCA; uniform float uGain; uniform float uChan;
-    attribute vec3 aColor; attribute float aSize; attribute float aKind;
-    varying vec3 vColor; varying float vAlpha;
+    uniform float uAppear; uniform float uMask; uniform float uFade; uniform float uGain; uniform float uVac;
+    varying float vA; varying vec3 vC;
+    float wrapZ(float zc) { return mod(zc + uShift + uL * 0.5, uL) - uL * 0.5; }
+    // shared visibility: wrap-edge fade, depth fog, vacuum at the top, copy dimming
+    float vis(vec4 clip, float zl, float dn) {
+      vec2 ndc = clip.xy / clip.w;
+      float edge = 1.0 - smoothstep(0.36, 0.5, abs(zl) / uL);
+      float fog = mix(1.0, 0.25, smoothstep(1.3, 2.7, dn));
+      float vac = mix(mix(1.0, 0.05, uVac), 1.0, smoothstep(0.62, -0.18, ndc.y));
+      float copy = exp(-pow((ndc.x + 0.5) / 0.5, 2.0)) * smoothstep(-0.5, 0.15, ndc.y) * 0.62;
+      float mask = mix(1.0, 1.0 - copy, uMask);
+      return edge * fog * vac * mask * uAppear * uFade * uGain;
+    }`;
+  const boxVS = head + `
+    attribute vec2 aPos; attribute vec3 aDim; attribute vec4 aTint;
+    varying vec2 vUv; varying vec3 vN; varying float vY; varying float vTall;
     void main() {
-      vec3 p = position;
-      p.z = mod(p.z + uShift, uL) - uL; // the strip wraps, so the flight never ends
+      float zl = wrapZ(aPos.y);
+      vec3 p = vec3(aPos.x, 0.0, zl) + position * aDim;
       vec4 mv = modelViewMatrix * vec4(p, 1.0);
       vec4 clip = projectionMatrix * mv;
-      float depth = max(-mv.z, 1.0);
-      float dn = depth / uDist;
-      vec2 ndc = clip.xy / max(clip.w, 0.0001);
-      // chromatic aberration: red pushed outward, blue pulled in, growing toward the edges
-      float k = (uChan - 1.0) * uCA * (0.5 + length(ndc));
-      clip.xy += ndc * k * clip.w;
       gl_Position = clip;
-      gl_PointSize = clamp(aSize * uPx * 5.5 / max(dn, 0.0001), 1.0, 11.0 * uPx);
-      float near = smoothstep(0.03, 0.14, dn);
-      float fog = exp(-max(0.0, dn - 1.1) * 0.34);
-      // a scan line sweeps away down the strip
-      float wave = -mod(uTime * 2.4, 22.0);
-      float pulse = exp(-pow(p.z - wave, 2.0) * 2.2);
-      float s = fract(sin(dot(p.xz, vec2(12.9898, 78.233)) + p.y * 3.1) * 43758.5453);
-      float flick = (aKind > 1.5 && aKind < 2.5) ? step(0.22, fract(s * 7.0 + uTime * 0.06 * s)) : 1.0;
-      // landed: keep the plane behind the copy and the portrait
-      float mask = mix(1.0, 0.14 + 0.86 * exp(-pow((ndc.x - 0.12) / 0.7, 2.0)) * exp(-pow((ndc.y + 0.1) / 1.1, 2.0)), uMask);
-      vColor = aColor * (1.0 + pulse * 0.9);
-      float a = aKind < 0.5 ? 0.4 : aKind < 1.5 ? 0.55 : aKind < 2.5 ? 0.95 : aKind < 3.5 ? 0.5 : aKind < 4.5 ? 0.9 : aKind < 5.5 ? 0.85 : aKind < 6.5 ? 0.5 : 0.9;
-      vAlpha = a * near * fog * mask * uAppear * uFade * uGain * flick;
+      float dn = -mv.z / uDist;
+      vUv = uv; vN = normal; vY = position.y; vTall = aTint.w; vC = aTint.rgb;
+      float pulse = 0.85 + 0.15 * sin(uTime * 1.3 + aPos.x * 7.0 + aPos.y * 5.0);
+      vA = vis(clip, zl, dn) * mix(1.0, pulse, aTint.w);
     }`;
-  const fragmentShader = `
-    uniform float uChan; varying vec3 vColor; varying float vAlpha;
+  const boxFS = `
+    varying float vA; varying vec3 vC; varying vec2 vUv; varying vec3 vN; varying float vY; varying float vTall;
+    void main() {
+      if (vN.y < -0.5) discard;
+      bool top = vN.y > 0.5;
+      float e = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
+      float edge = 1.0 - smoothstep(0.0, 0.09, e);
+      float k = 1.0 + vTall * 1.1;
+      float fill = top ? 0.3 : 0.08 + 0.2 * vY;
+      float a = (fill * k + edge * (0.34 + 0.35 * vTall)) * vA;
+      vec3 c = mix(vC, vec3(0.9, 0.97, 1.0), edge * 0.35 + (top ? 0.2 : 0.0));
+      gl_FragColor = vec4(c * a, a);
+    }`;
+  const lineVS = head + `
+    attribute vec4 aCol; attribute float aC;
+    void main() {
+      float zl = wrapZ(aC);
+      vec3 p = position; p.z = zl + (position.z - aC);
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
+      vec4 clip = projectionMatrix * mv;
+      gl_Position = clip;
+      vC = aCol.rgb; vA = aCol.a * vis(clip, zl, -mv.z / uDist);
+    }`;
+  const lineFS = `
+    varying float vA; varying vec3 vC;
+    void main() { gl_FragColor = vec4(vC * vA, vA); }`;
+  const ptVS = head + `
+    attribute vec4 aCol; attribute float aSize;
+    void main() {
+      float zl = wrapZ(position.z);
+      vec4 mv = modelViewMatrix * vec4(position.x, position.y, zl, 1.0);
+      vec4 clip = projectionMatrix * mv;
+      gl_Position = clip;
+      float dn = -mv.z / uDist;
+      gl_PointSize = clamp(aSize * uPx * 2.2 / max(dn, 0.0001), 1.0, 6.0 * uPx);
+      vC = aCol.rgb; vA = aCol.a * vis(clip, zl, dn);
+    }`;
+  const ptFS = `
+    varying float vA; varying vec3 vC;
     void main() {
       float d = length(gl_PointCoord - 0.5);
-      if (d > 0.5) discard;
-      float a = vAlpha * (1.0 - smoothstep(0.2, 0.5, d));
-      vec3 c = vColor * vec3(uChan < 0.5 ? 1.0 : 0.0, (uChan > 0.5 && uChan < 1.5) ? 1.0 : 0.0, uChan > 1.5 ? 1.0 : 0.0);
-      gl_FragColor = vec4(c, a);
+      float a = vA * (1.0 - smoothstep(0.15, 0.5, d));
+      gl_FragColor = vec4(vC * a, a);
     }`;
-  const materials = [0, 1, 2].map((chan) => new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { ...shared, uChan: { value: chan } }, vertexShader, fragmentShader,
-  }));
-  materials.forEach((m) => { const pts = new THREE.Points(geometry, m); pts.frustumCulled = false; field.add(pts); });
-  const setU = (name, v) => materials.forEach((m) => { m.uniforms[name].value = v; });
+  const mk = (vertexShader, fragmentShader) => new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide, uniforms: shared, vertexShader, fragmentShader,
+  });
+  const boxMesh = new THREE.Mesh(boxGeo, mk(boxVS, boxFS));
+  const lines = new THREE.LineSegments(lineGeo, mk(lineVS, lineFS));
+  const points = new THREE.Points(ptGeo, mk(ptVS, ptFS));
+  [boxMesh, lines, points].forEach((o) => { o.frustumCulled = false; field.add(o); });
+
   const lerp = (a, b, t) => a + (b - a) * t;
   const smooth = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 
-  let height = 1, scale = 1, last = 0, shift = 0, born = -1;
+  let scale = 1, last = 0, shift = 0, born = -1;
   return {
     group: field,
     resize(w, h) {
-      height = h; scale = h / 2;
+      scale = h / 2;
       field.scale.setScalar(scale);
-      setU('uDist', scale * CAM);
-      setU('uPx', Math.min(devicePixelRatio || 1, mobile ? 1.25 : 2));
+      shared.uDist.value = scale * CAM;
+      shared.uPx.value = Math.min(devicePixelRatio || 1, mobile ? 1.25 : 2);
     },
-    // intro 0 = street-level flight under the loader, 1 = landed aerial view
+    // intro 0 = skimming the towers under the loader, 1 = landed oblique view
     update(time, progress, intro) {
       const t = reduced ? 0 : time;
       if (born < 0) born = t;
       const dt = last ? Math.min(0.05, Math.max(0, t - last)) : 0.016;
       last = t;
       const f = reduced ? 1 : smooth(0, 1, intro);
-      // altitude and pitch; scrolling drops the camera toward the streets
-      const H = lerp(0.13, 2.3, f) * lerp(1, 0.4, progress);
-      const th = lerp(0, 0.2, f) + progress * 0.18;
-      shift += dt * lerp(1.5, 0.24, f);
-      field.rotation.x = th;
-      field.position.set(0, -H * Math.cos(th) * scale, (lerp(CAM - 0.25, CAM - 0.3, f) - H * Math.sin(th)) * scale);
-      setU('uTime', t);
-      setU('uShift', shift);
-      setU('uMask', f);
-      setU('uAppear', reduced ? 1 : smooth(0, 1, (t - born) / 1.1));
-      setU('uFade', 1 - smooth(0.4, 1, progress));
-      setU('uCA', lerp(0.011, 0.008, f)); // the fringe is strongest at speed
-      setU('uGain', lerp(0.8, 1.0, f));
+      const dive = progress; // scrolling drops toward the rooftops
+      const a = lerp(0.13, 0.56, f) - dive * 0.25;           // view elevation
+      const dC = lerp(3.7, 5.3, f) - dive * 1.5;             // distance to the map centre
+      const cy = lerp(0.3, -0.02, f) - dive * 0.1;           // where the centre sits on screen
+      shift += dt * lerp(1.9, 0.14, f);
+      field.rotation.x = a;
+      field.position.set(0, (cy * dC) / CAM * scale, (CAM - dC) * scale);
+      shared.uTime.value = t;
+      shared.uShift.value = shift;
+      shared.uMask.value = f;
+      shared.uVac.value = f;
+      shared.uAppear.value = reduced ? 1 : smooth(0, 1, (t - born) / 1.1);
+      shared.uFade.value = 1 - smooth(0.45, 1, progress);
+      shared.uGain.value = lerp(0.5, 1.0, f);
     },
     destroy() {
-      geometry.dispose();
-      materials.forEach((m) => m.dispose());
+      boxGeo.dispose(); unit.dispose(); lineGeo.dispose(); ptGeo.dispose();
+      [boxMesh, lines, points].forEach((o) => o.material.dispose());
       scene.remove(field);
     },
   };
