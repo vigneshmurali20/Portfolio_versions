@@ -35,18 +35,21 @@ function formations(n) {
     return { pos, lum };
   };
 
-  // surface: a scanned city ahead of the camera, continuing the hero's city
+  // surface: the hero's city, carried on behind the page: dark towers with edge
+  // lines and window rows, a bright downtown, dim toward the edges
   const city = make(() => {
-    if (rnd() < 0.12) return [g() * 9, g() * 4, -rnd() * 14 + 2, 0.25 + rnd() * 0.4]; // dust
-    const cx = Math.round(g() * 9), cz = Math.round(-rnd() * 16);
-    const x = cx * 0.6, z = cz * 0.6 - 2, base = -1.7;
-    const d = Math.hypot(cx * 0.6, (z + 7) * 0.8);
-    const h = 0.2 + Math.exp(-d * d / 10) * 3.6 * (0.4 + rnd() * 0.6);
-    const edge = rnd() < 0.55;
-    if (edge) return [x + (rnd() < 0.5 ? 0 : 0.42), base + rnd() * h, z + (rnd() < 0.5 ? 0 : 0.42), 0.9];
-    // window rows on the face toward the camera
-    const fy = Math.floor(rnd() * h / 0.09) * 0.09;
-    return [x + rnd() * 0.42, base + fy, z + 0.42, 0.5];
+    if (rnd() < 0.08) return [g() * 9, g() * 4, -rnd() * 14 + 2, 0.2 + rnd() * 0.3]; // dust
+    const cx = Math.round(g() * 10), cz = Math.round(-rnd() * 17);
+    const x = cx * 0.46, z = cz * 0.46 - 2.5, base = -1.7;
+    const d = Math.hypot(x / 3.2, (z + 6) / 3.0), core = Math.exp(-d * d * 1.6);
+    let h = 0.06 + rnd() * rnd() * 0.26 + core * rnd() * rnd() * 2.6;
+    if (core > 0.5 && rnd() < 0.07) h += 0.8 + rnd() * 1.2; // spires
+    const lum = 0.22 + 0.78 * Math.min(1, core * 1.5);
+    const w = 0.3, r = rnd();
+    if (r < 0.4) return [x + (rnd() < 0.5 ? 0 : w), base + rnd() * h, z + (rnd() < 0.5 ? 0 : w), lum]; // corner edges
+    if (r < 0.6) return [x + rnd() * w, base + h, z + (rnd() < 0.5 ? 0 : w), lum]; // roof outline
+    const fy = Math.floor(rnd() * h / 0.07) * 0.07; // window rows facing the camera
+    return [x + rnd() * w, base + fy, z + w, lum * (rnd() < 0.25 ? 1.1 : 0.5)];
   });
 
   // work: a city-like data grid; streets as lines, some cells rise as bars
@@ -102,7 +105,7 @@ function formations(n) {
 }
 
 // one colour per formation: cool scan white, ice blue, cyan, warm white, ember
-const TINTS = [[0.8, 0.86, 0.92], [0.78, 0.9, 1], [0.45, 0.88, 0.95], [0.95, 0.9, 0.82], [1, 0.55, 0.32]];
+const TINTS = [[0.55, 0.8, 1], [0.78, 0.9, 1], [0.45, 0.88, 0.95], [0.95, 0.9, 0.82], [1, 0.55, 0.32]];
 
 export function createWorld({ reduced }) {
   const root = document.documentElement;
@@ -197,6 +200,11 @@ export function createWorld({ reduced }) {
           float e = t * t * (3.0 - 2.0 * t);
           bool incoming = uRole > 0.5;
           vec3 p = incoming ? aTo : position;
+          // the outgoing formation ignites from its centre outward as the cut begins
+          vec2 ctr = vec2(0.0, -6.0);
+          float rr = length(p.xz - ctr) / 9.0;
+          float front = t * 1.6;
+          float lit = incoming ? 0.0 : smoothstep(front, front - 0.5, rr) * sin(t * 3.14159);
           p.z += incoming ? -(1.0 - e) * DIVE : e * DIVE;
           p.y += sin(uTime * 0.3 + aSeed * 40.0) * 0.02;   // idle breathing
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
@@ -205,12 +213,15 @@ export function createWorld({ reduced }) {
           // points stretch a little with speed, most at the middle of the cut
           float speed = sin(t * 3.14159);
           gl_PointSize = clamp((1.6 + aSeed * 1.2) * uPx * (uH / 900.0) * 7.0 / depth * (1.0 + speed * 0.8), 1.0, 26.0);
-          vColor = (incoming ? uTintB : uTintA) * (incoming ? aLumB : aLumA);
+          vColor = (incoming ? uTintB : uTintA) * (incoming ? aLumB : aLumA) * (1.0 + 2.2 * lit);
           float fog = 1.0 - smoothstep(14.0, 30.0, depth);
           float near = smoothstep(0.3, 1.6, depth);       // fade as they pass the lens
           // a hand-over in opacity centred on the cut, the same curve mirrored
           float hand = incoming ? smoothstep(0.15, 0.6, t) : 1.0 - smoothstep(0.4, 0.85, t);
-          vAlpha = fog * near * 0.75 * hand;
+          // bright centre, dim edges, like the scan reference
+          vec2 nd = gl_Position.xy / gl_Position.w;
+          float vig = mix(0.3, 1.0, exp(-dot(nd * vec2(0.8, 1.0), nd * vec2(0.8, 1.0)) * 0.9));
+          vAlpha = fog * near * 0.75 * hand * vig;
         }`,
       fragmentShader: `
         varying vec3 vColor; varying float vAlpha;
