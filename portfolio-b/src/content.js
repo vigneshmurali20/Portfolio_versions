@@ -7,7 +7,7 @@
 export const site = {
   name: 'Vignesh',
   fullName: 'Vignesh Murali',
-  role: 'Product Designer & Design Engineer',
+  role: 'Creative Systems Architect',
   experienceYears: 5,
   email: 'vigneshmurali2107@gmail.com',
   phone: '+91 9025934557',
@@ -32,9 +32,9 @@ export const site = {
 };
 
 export const meta = {
-  title: 'Product Designer & Design Engineer | AI Design Automation, UX & Growth | Vignesh Murali',
+  title: 'Creative Systems Architect | Product Design & AI Workflows | Vignesh Murali',
   description:
-    'Product designer and design engineer for startups, agencies, and global teams. I design SaaS products, websites, and apps, and build AI workflows that take them from brief to launch faster.',
+    'Creative systems architect for startups, agencies and global teams. I design SaaS products, websites and brands, and build the AI workflows and systems behind them, from brief to launch.',
 };
 
 // One page, so the nav links jump to sections.
