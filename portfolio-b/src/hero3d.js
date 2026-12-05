@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { createHeroWorld } from './heroWorld.js';
 import { createHeroForeground } from './heroForeground.js';
 
 /*
@@ -85,7 +84,8 @@ export function createHero3D({ canvas, hero, portraitImg, portraitSrc, cards, re
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 1, 10000);
 
-  const background = createHeroWorld({ THREE, scene, reduced });
+  // the city is a looping video behind the canvas now (hero/city-loop.mp4)
+  const background = { group: new THREE.Group(), resize() {}, update() {}, destroy() {} };
   const foreground = createHeroForeground({ THREE, scene, reduced });
   const subject = new THREE.Group(); subject.name = 'hero-subject'; scene.add(subject);
 

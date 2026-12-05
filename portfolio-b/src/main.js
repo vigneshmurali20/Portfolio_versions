@@ -589,6 +589,8 @@ function runLoader() {
     });
   }
   const drone = droneIntro();
+  const clip = $('.loader__video');
+  clip?.play?.().catch(() => {});
   const prog = { v: 0 };
   const fill = gsap.to(prog, {
     v: 90,
