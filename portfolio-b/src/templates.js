@@ -149,6 +149,7 @@ const renderHero = () => {
   const toolStack = tools.slice(0, 4);
   return `
   <section class="hero" id="top" aria-labelledby="hero-title" data-hero>
+    <video class="hero__bg" src="hero/city-loop.mp4" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video>
     <canvas class="hero__gl" aria-hidden="true" data-hero-gl></canvas>
     <p class="sr-only">Design and automation tools: Figma, Framer, Webflow, n8n, Make, Zapier and Claude.</p>
     <div class="hero__copy">
