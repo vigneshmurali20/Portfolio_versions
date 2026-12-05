@@ -184,16 +184,16 @@ export const aiPractices = [
 export const currentProjectsIntro = { eyebrow: 'Now', title: 'Currently building' };
 export const currentProjects = [
   {
-    title: 'Avatar video and content system',
-    status: 'building',
-    body: 'Avatar-based video generation with a content management system that publishes to YouTube and the website.',
-    tags: ['Video generation', 'CMS', 'YouTube'],
+    title: 'Founder avatar video system',
+    status: 'shipped',
+    body: 'A script becomes a near-realistic video of the founder\u2019s approved avatar, so videos ship even when the founder cannot shoot. A content system publishes to YouTube, LinkedIn and other social channels.',
+    tags: ['Avatar video', 'Content system', 'YouTube', 'LinkedIn'],
   },
   {
     title: 'Menu optimisation with agents',
-    status: 'building',
-    body: 'A system where AI agents work on menu performance and suggest what to change.',
-    tags: ['AI agents', 'Automation'],
+    status: 'shipped',
+    body: 'AI agents optimise the e-commerce menus for four clients.',
+    tags: ['AI agents', 'E-commerce', 'Automation'],
   },
   {
     title: 'RAG assistant for L1 support',
@@ -335,8 +335,8 @@ export const experience = [
       'Built Agent Canvas, a drag-and-drop workspace for Claude agents with an MCP server, in 2 days.',
       'Integrating Jev & Laya locally: 8,000+ records mapped, uploaded and classified in under 30 seconds.',
       // recent and current projects, see also `currentProjects`
-      'Building an avatar-based video generation and content management system for YouTube and the website.',
-      'Building a menu optimisation system run by AI agents.',
+      'Built an avatar video and content system: every approved script becomes a video of the founder\u2019s own approved avatar, then publishes to YouTube, LinkedIn and other social channels.',
+      'Built an AI-agent menu optimisation system for the e-commerce menus of four clients.',
       'Building a RAG assistant for the L1 support team and clients, so they can quickly tell whether an issue is a bug or a newly launched feature.',
       'Built the organisation\u2019s second brain, closely tied to the RAG assistant.',
     ],
