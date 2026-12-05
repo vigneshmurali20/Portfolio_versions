@@ -39,29 +39,58 @@ export function createHeroWorld({ THREE, scene, reduced }) {
   const MAG = [1, 0.22, 0.7], ORG = [1, 0.5, 0.18], YEL = [1, 0.86, 0.18];
 
   // ---------- towers ----------
-  const boxes = [], picks = [];
+  // Each avenue block is one of: dense towers (default), one wide low slab with
+  // roof blocks, or an empty park. Blocks near the centre are always dense.
+  const boxes = [], picks = [], parks = [];
   let id = 0;
-  const push = (x, z, w, h, d, t, tall, bid) => boxes.push([x, z, w, h, d, t[0], t[1], t[2], tall, bid]);
+  const push = (x, z, w, h, d, t, glow, bid) => boxes.push([x, z, w, h, d, t[0], t[1], t[2], glow, bid]);
+  const coreAt = (x, z) => { const dd = Math.hypot((x - DT.x) / DT.r, (z - DT.z) / (DT.r * 0.9)); return Math.exp(-dd * dd * 1.6); };
+  const riverNear = (x, z, m) => Math.abs(x - riverX(z)) < m;
+  const styles = new Map();
+  const styleOf = (bi, bj) => {
+    const k = bi * 1000 + bj;
+    if (!styles.has(k)) {
+      const cx = (bi * 9 + 5) * P - W / 2, cz = (bj * 8 + 4.5) * P - D / 2;
+      const r = rnd();
+      let st = coreAt(cx, cz) > 0.22 || riverNear(cx, cz, 0.7) ? 0 : r < 0.16 ? 1 : r < 0.27 ? 2 : 0;
+      if (st === 2) parks.push([bi * 9 * P - W / 2 + P * 1.2, bj * 8 * P - D / 2 + P * 1.2, (bi * 9 + 9) * P - W / 2 - P * 0.2, (bj * 8 + 8) * P - D / 2 - P * 0.2]);
+      styles.set(k, st);
+    }
+    return styles.get(k);
+  };
   for (let i = 0; i < COLS; i++) {
     for (let j = 0; j < ROWS; j++) {
       if (i % 9 === 0 || j % 8 === 0) continue; // avenues
+      const bi = Math.floor(i / 9), bj = Math.floor(j / 8), st = styleOf(bi, bj);
       const x = (i + 0.5) * P - W / 2, z = (j + 0.5) * P - D / 2;
-      if (Math.abs(x - riverX(z)) < 0.16) continue; // river
+      if (st === 2) continue;
+      if (st === 1) {
+        if (i % 9 !== 1 || j % 8 !== 1) continue;
+        const cx = (bi * 9 + 5) * P - W / 2, cz = (bj * 8 + 4.5) * P - D / 2;
+        const t = rnd() < 0.3 ? CYAN : BLUE, bid = id++;
+        push(cx, cz, P * 7.2, 0.012 + rnd() * 0.012, P * 6.2, t, 0, bid);
+        for (let k = 0; k < 3; k++) {
+          const ox = (rnd() - 0.5) * P * 4.2, oz = (rnd() - 0.5) * P * 3.4, h2 = 0.03 + rnd() * 0.05;
+          push(cx + ox, cz + oz, P * (1.2 + rnd() * 1.6), h2, P * (1.2 + rnd() * 1.4), t, 0, bid);
+        }
+        continue;
+      }
+      if (riverNear(x, z, 0.16)) continue; // river
       if (rnd() < 0.05) continue; // empty lots
-      const dd = Math.hypot((x - DT.x) / DT.r, (z - DT.z) / (DT.r * 0.9));
-      const core = Math.exp(-dd * dd * 1.6);
+      const core = coreAt(x, z);
       let h = 0.02 + rnd() * rnd() * 0.075 + core * rnd() * rnd() * 0.5;
       if (core > 0.55 && rnd() < 0.08) h += 0.25 + rnd() * 0.25; // spires
       const w = P * (0.66 + rnd() * 0.26), d = P * (0.66 + rnd() * 0.26);
       const tall = Math.min(1, h / 0.34);
+      const glow = Math.min(1, (core > 0.3 ? 0.25 + core * 0.35 : 0) * (0.3 + 0.7 * tall) + (tall > 0.6 ? 0.55 : 0));
       const r = rnd();
       const t = r < 0.05 ? MAG : r < 0.09 ? ORG : r < 0.2 ? CYAN : tall > 0.5 ? ICE : BLUE;
       const bid = id++;
       if (h > 0.075) { // podium plus a set-back tower
-        push(x, z, w, h * 0.42, d, t, tall * 0.5, bid);
-        push(x, z, w * 0.68, h, d * 0.68, t, tall, bid);
-      } else push(x, z, w, h, d, t, tall, bid);
-      if (h > 0.05 && Math.abs(x) < 1.7) picks.push({ id: bid, x, z, h });
+        push(x, z, w, h * 0.42, d, t, glow * 0.4, bid);
+        push(x, z, w * 0.68, h, d * 0.68, t, glow, bid);
+      } else push(x, z, w, h, d, t, glow * 0.5, bid);
+      if (h > 0.05 && Math.abs(x) < 3.2) picks.push({ id: bid, x, z, h });
     }
   }
   const n = boxes.length;
@@ -111,6 +140,29 @@ export function createHeroWorld({ THREE, scene, reduced }) {
   for (const off of [-0.16, 0.16]) {
     for (let z = -D / 2; z < D / 2 - 0.01; z += 0.1) seg(riverX(z) + off, 0.003, z, riverX(z + 0.1) + off, 0.003, z + 0.1, CYAN, 0.5);
   }
+  // park plots (lime outline), diagonal boulevards and raised overpass arcs
+  const LIME = [0.6, 0.95, 0.3];
+  parks.forEach(([x0, z0, x1, z1]) => {
+    seg(x0, 0.002, z0, x1, 0.002, z0, LIME, 0.3); seg(x1, 0.002, z0, x1, 0.002, z1, LIME, 0.3);
+    seg(x1, 0.002, z1, x0, 0.002, z1, LIME, 0.3); seg(x0, 0.002, z1, x0, 0.002, z0, LIME, 0.3);
+  });
+  const arc = (ax, az, bx, bz, lift, col, a) => {
+    const N = 26;
+    for (const off of [-0.01, 0.01]) {
+      for (let q = 0; q < N; q++) {
+        const u0 = q / N, u1 = (q + 1) / N, y = (u) => 0.004 + lift * Math.sin(Math.PI * u);
+        seg(ax + (bx - ax) * u0 + off, y(u0), az + (bz - az) * u0, ax + (bx - ax) * u1 + off, y(u1), az + (bz - az) * u1, col, a);
+      }
+    }
+  };
+  arc(-4.6, 0.9, 4.4, -1.6, 0.05, ICE, 0.34);
+  arc(-3.8, -2.2, 3.6, 2.4, 0.06, ICE, 0.3);
+  arc(-1.4, 2.7, 2.5, -2.7, 0.045, BLUE, 0.34);
+  arc(-4.8, 2.0, 0.2, 0.1, 0.035, BLUE, 0.3);
+  for (const [ax, az, bx, bz] of [[-5, -1.6, 4.8, 1.2], [-3.2, 3.2, 3.8, -3.2]]) {
+    const N = 20;
+    for (let q = 0; q < N; q++) seg(ax + (bx - ax) * (q / N), 0.002, az + (bz - az) * (q / N), ax + (bx - ax) * ((q + 1) / N), 0.002, az + (bz - az) * ((q + 1) / N), BLUE, 0.18);
+  }
   const route = (col, a, x, z, steps) => {
     let dir = 0;
     for (let s = 0; s < steps; s++) {
@@ -151,22 +203,23 @@ export function createHeroWorld({ THREE, scene, reduced }) {
     uTime: { value: 0 }, uPx: { value: 1 }, uShift: { value: 0 }, uL: { value: D }, uDist: { value: 1000 },
     uAppear: { value: reduced ? 1 : 0 }, uMask: { value: 0 }, uFade: { value: 1 }, uGain: { value: 1 },
     uVac: { value: 1 }, uLitA: { value: -1 }, uLitB: { value: -1 }, uEnvA: { value: 0 }, uEnvB: { value: 0 },
-    uP: { value: P }, uW: { value: W },
+    uP: { value: P }, uW: { value: W }, uR: { value: D * 0.5 }, uWaveR: { value: -5 },
   };
   const head = `
     uniform float uTime; uniform float uPx; uniform float uShift; uniform float uL; uniform float uDist;
     uniform float uAppear; uniform float uMask; uniform float uFade; uniform float uGain; uniform float uVac;
+    uniform float uR; uniform float uWaveR;
     varying float vA; varying vec3 vC;
     float wrapZ(float zc) { return mod(zc + uShift + uL * 0.5, uL) - uL * 0.5; }
     // shared visibility: wrap-edge fade, fog, empty top, copy dimming, bright centre / dim edges
-    float vis(vec4 clip, float zl, float dn, float keep) {
+    float vis(vec4 clip, vec2 xz, float dn, float keep) {
       vec2 ndc = clip.xy / clip.w;
-      float edge = 1.0 - smoothstep(0.36, 0.5, abs(zl) / uL);
+      float edge = 1.0 - smoothstep(0.66, 0.98, length(xz) / uR);
       float fog = mix(1.0, 0.3, smoothstep(1.3, 2.7, dn));
       float vac = mix(mix(1.0, 0.05, uVac), 1.0, smoothstep(0.62, -0.18, ndc.y));
       float copy = exp(-pow((ndc.x + 0.5) / 0.5, 2.0)) * smoothstep(-0.5, 0.15, ndc.y) * 0.7;
       float mask = mix(1.0, 1.0 - copy, uMask);
-      float cen = mix(0.4, 1.0, exp(-pow((ndc.x - 0.05) / 0.85, 2.0) - pow((ndc.y + 0.3) / 0.7, 2.0)));
+      float cen = mix(0.6, 1.0, exp(-pow((ndc.x - 0.05) / 0.85, 2.0) - pow((ndc.y + 0.3) / 0.7, 2.0)));
       cen = mix(1.0, cen, uVac);
       return edge * fog * vac * mask * mix(cen, 1.0, keep) * uAppear * uFade * uGain;
     }`;
@@ -182,11 +235,14 @@ export function createHeroWorld({ THREE, scene, reduced }) {
       vec4 clip = projectionMatrix * mv;
       gl_Position = clip;
       float dn = -mv.z / uDist;
-      vUv = uv; vN = normal; vY = position.y; vTall = aTint.w; vC = aTint.rgb;
+      float rad = length(vec2(aPos.x, zl));
+      float front = exp(-pow((rad - uWaveR) / 0.3, 2.0));
+      float passed = smoothstep(uWaveR + 0.2, uWaveR - 0.6, rad) * step(0.0, uWaveR);
+      vUv = uv; vN = normal; vY = position.y; vTall = clamp(aTint.w + passed * 0.8 + front * 0.7, 0.0, 1.4); vC = aTint.rgb;
       vH = position.y * aDim.y; vId = aId; vDn = dn;
       vWin = vec2(uv.x * (abs(normal.x) > 0.5 ? aDim.z : aDim.x), 0.0);
       vLit = (abs(aId - uLitA) < 0.5 ? uEnvA : 0.0) + (abs(aId - uLitB) < 0.5 ? uEnvB : 0.0);
-      vA = vis(clip, zl, dn, clamp(vLit, 0.0, 1.0));
+      vA = vis(clip, vec2(aPos.x, zl), dn, clamp(vLit, 0.0, 1.0));
     }`;
   const boxFS = `
     uniform float uTime;
@@ -207,10 +263,10 @@ export function createHeroWorld({ THREE, scene, reduced }) {
       win *= 0.65 + 0.35 * sin(uTime * (1.0 + rr * 2.0) + rr * 40.0);
       if (top) { band = 0.0; win = 0.0; }
       float lit = clamp(vLit, 0.0, 1.0);
-      float body = top ? 0.16 : 0.05 + 0.1 * vY;
-      float a = body + edge * (0.38 + 0.3 * vTall) + band * 0.12 + win * 0.7;
+      float body = top ? 0.13 + 0.1 * vTall : 0.045 + 0.05 * vY + 0.05 * vTall * vY;
+      float a = body + edge * (0.55 + 0.4 * vTall) + band * (0.12 + 0.1 * vTall) + win * (0.5 + 0.5 * vTall);
       a += lit * ((top ? 0.7 : 0.3 + 0.35 * vY) + edge * 1.1 + band * 0.4 + win * 0.6);
-      vec3 base = mix(vC, vec3(0.75, 0.93, 1.0), edge * 0.3);
+      vec3 base = mix(vC, vec3(0.62, 0.93, 1.0), clamp(vTall, 0.0, 1.0) * 0.6 + edge * 0.15);
       vec3 c = mix(base, vec3(0.45, 0.95, 1.0), lit * 0.8);
       a *= vA;
       gl_FragColor = vec4(c * a, a);
@@ -223,7 +279,7 @@ export function createHeroWorld({ THREE, scene, reduced }) {
       gl_Position = clip;
       vG = vec2(position.x, position.z - uShift);
       vC = vec3(0.1, 0.5, 0.9);
-      vA = vis(clip, position.z, -mv.z / uDist, 0.0);
+      vA = vis(clip, position.xz, -mv.z / uDist, 0.0);
     }`;
   const gFS = `
     uniform float uP; uniform float uW;
@@ -234,7 +290,7 @@ export function createHeroWorld({ THREE, scene, reduced }) {
       float line = 1.0 - smoothstep(0.0, 0.06, min(f.x, f.y));
       float major = 1.0 - smoothstep(0.0, 0.1, min(abs(fract(c.x / 9.0 + 0.5) - 0.5) * 9.0, abs(fract(c.y / 8.0 + 0.5) - 0.5) * 8.0));
       float dots = (1.0 - smoothstep(0.0, 0.12, length(f))) * 0.7;
-      float a = (line * 0.05 + major * 0.12 + dots * 0.07 + 0.012) * vA;
+      float a = (line * 0.08 + major * 0.18 + dots * 0.1 + 0.02) * vA;
       gl_FragColor = vec4(vC * a, a);
     }`;
   const lineVS = head + `
@@ -245,7 +301,7 @@ export function createHeroWorld({ THREE, scene, reduced }) {
       vec4 mv = modelViewMatrix * vec4(p, 1.0);
       vec4 clip = projectionMatrix * mv;
       gl_Position = clip;
-      vC = aCol.rgb; vA = aCol.a * vis(clip, zl, -mv.z / uDist, 0.0);
+      vC = aCol.rgb; vA = aCol.a * vis(clip, p.xz, -mv.z / uDist, 0.0);
     }`;
   const lineFS = `
     varying float vA; varying vec3 vC;
@@ -259,7 +315,7 @@ export function createHeroWorld({ THREE, scene, reduced }) {
       gl_Position = clip;
       float dn = -mv.z / uDist;
       gl_PointSize = clamp(aSize * uPx * 2.2 / max(dn, 0.0001), 1.0, 6.0 * uPx);
-      vC = aCol.rgb; vA = aCol.a * vis(clip, zl, dn, 0.0);
+      vC = aCol.rgb; vA = aCol.a * vis(clip, vec2(position.x, zl), dn, 0.0);
     }`;
   const ptFS = `
     varying float vA; varying vec3 vC;
@@ -300,12 +356,13 @@ export function createHeroWorld({ THREE, scene, reduced }) {
   // two staggered highlight slots
   const slots = [{ b: null, t0: -99 }, { b: null, t0: -99 }];
   const LIFE = 3.4;
-  const choose = (sh) => {
-    const ok = picks.filter((p) => { const z = wrapJs(p.z, sh); return z > 0.25 && z < 1.2; });
+  const choose = (sh, yaw) => {
+    const cs = Math.cos(yaw), sn = Math.sin(yaw);
+    const ok = picks.filter((p) => { const z = wrapJs(p.z, sh), zp = -p.x * sn + z * cs, xp = p.x * cs + z * sn; return zp > 0.25 && zp < 1.2 && Math.abs(xp) < 1.7; });
     return ok.length ? ok[(rnd() * ok.length) | 0] : null;
   };
 
-  let scale = 1, last = 0, shift = 0, born = -1;
+  let scale = 1, last = 0, shift = 0, shiftRaw = 0, landA = null, landTo = 0, yawAcc = 0.5, born = -1;
   return {
     group: field,
     resize(w, h) {
@@ -322,11 +379,19 @@ export function createHeroWorld({ THREE, scene, reduced }) {
       last = t;
       const f = reduced ? 1 : smooth(0, 1, intro);
       const dive = progress; // scrolling drops toward the rooftops
-      const a = lerp(0.13, 0.56, f) - dive * 0.25;           // view elevation
-      const dC = lerp(3.7, 5.3, f) - dive * 1.5;             // distance to the map centre
-      const cy = lerp(0.3, -0.02, f) - dive * 0.1;           // where the centre sits on screen
-      shift += dt * lerp(1.9, 0.14, f);
-      field.rotation.x = a;
+      const a = lerp(0.13, 0.58, f) - dive * 0.15;           // view elevation
+      const dC = lerp(3.7, 5.2, f) - dive * 0.9;             // distance to the map centre
+      const cy = lerp(0.3, -0.02, f) - dive * 0.06;          // where the centre sits on screen
+      // street flight runs along the strip; on landing it eases to a whole period so
+      // the map sits centred, then turns slowly on its own axis
+      if (f < 0.001) { shiftRaw += dt * 1.9; shift = shiftRaw; }
+      else {
+        if (landA === null) { landA = shiftRaw; landTo = Math.ceil(landA / D) * D; }
+        shift = lerp(landA, landTo, f);
+      }
+      yawAcc += dt * 0.045 * f;
+      const yaw = yawAcc + dive * 0.7;
+      field.rotation.set(a, yaw, 0);
       field.position.set(0, (cy * dC) / CAM * scale, (CAM - dC) * scale);
 
       // selection: light up one or two towers at a time once landed
@@ -334,7 +399,7 @@ export function createHeroWorld({ THREE, scene, reduced }) {
         slots.forEach((s, k) => {
           if (!s.b || t - s.t0 > LIFE) {
             if (!s.b && t - born < 2.2 + k * 1.4) return;
-            s.b = choose(shift); s.t0 = s.b ? t : -99;
+            s.b = choose(shift, yaw); s.t0 = s.b ? t : -99;
           }
         });
       }
@@ -348,7 +413,7 @@ export function createHeroWorld({ THREE, scene, reduced }) {
         sel.visible = env > 0.01 && f > 0.85;
         if (sel.visible) {
           sel.position.set(s.b.x, 0, wrapJs(s.b.z, shift));
-          sel.material.opacity = env * 0.9 * (1 - smooth(0.45, 1, progress));
+          sel.material.opacity = env * 0.9 * (1 - smooth(0.1, 0.4, progress));
         }
       });
 
@@ -357,7 +422,8 @@ export function createHeroWorld({ THREE, scene, reduced }) {
       shared.uMask.value = f;
       shared.uVac.value = f;
       shared.uAppear.value = reduced ? 1 : smooth(0, 1, (t - born) / 1.1);
-      shared.uFade.value = 1 - smooth(0.45, 1, progress);
+      shared.uFade.value = 1 - smooth(0.72, 1, progress);
+      shared.uWaveR.value = progress < 0.02 ? -5 : lerp(0, D * 0.5 * 1.4, smooth(0.02, 0.72, progress));
       shared.uGain.value = lerp(0.6, 1.0, f);
     },
     destroy() {
