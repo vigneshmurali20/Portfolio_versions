@@ -1,17 +1,13 @@
-// Hero background layer: a scanned city at night, seen from above, with a
-// surveillance-style network linking the rooftops.
+// Hero background layer: an isometric scanned city laid flat on a plane behind
+// the page. The grid is projected isometrically in 2D, so it reads as a plan
+// view of the district rather than a receding perspective. Points fade out in
+// the areas where the headline, the body copy and the portrait sit, so the
+// layer stays behind them.
 //
-// The scene lives in units of half the hero height, so it never stretches.
-// The camera sits 3.73 units in front of the origin (30deg fov). Blocks of
-// wireframe towers fill a street grid that recedes to the horizon; the scan
-// is tilted toward the camera around the city centre so it reads as an aerial
-// view. Facades are drawn the way a scanner sees them (floor lines, window
-// columns, hard edges, a few lit windows) in a cool blue-white. Warm
-// streetlights run along the streets, a red perimeter line rings the
-// district, rooftop nodes are wired into hubs, and data pulses run the links.
+// Units: the scene lives in half the hero height, so it never stretches.
 export function createHeroWorld({ THREE, scene, reduced }) {
-  const field = new THREE.Group(); // the background layer
-  field.name = 'hero-scan-city';
+  const field = new THREE.Group();
+  field.name = 'hero-iso-city';
   scene.add(field);
 
   const mobile = matchMedia('(max-width: 860px)').matches;
@@ -20,109 +16,98 @@ export function createHeroWorld({ THREE, scene, reduced }) {
   let seed = 20261114;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 
-  const CX = 0.6, CZ = -14; // city centre, where the towers peak
-  const GROUND = -0.95;
-  const TILT = 0.2, cosT = Math.cos(TILT), sinT = Math.sin(TILT);
-  const tilt = (x, y, z) => {
-    const dy = y - GROUND, dz = z - CZ;
-    return [x, GROUND + dy * cosT - dz * sinT, CZ + dy * sinT + dz * cosT];
-  };
+  // isometric projection: ground grid (gx, gz), height y in the same units
+  const T = 0.046; // size of one grid cell
+  const COS = Math.cos(Math.PI / 6), SIN = Math.sin(Math.PI / 6);
+  const proj = (gx, gz, y = 0) => [(gx - gz) * COS * T, -(gx + gz) * SIN * T + y, 0];
 
   const COOL = [0.78, 0.9, 1], WARM = [1, 0.62, 0.28], LIT = [1, 0.9, 0.72], RED = [1, 0.22, 0.2];
   const P = [], C = [], S = [], K = [];
   // kind: 0 street, 1 facade, 2 lit window, 3 roof, 4 streetlight, 5 perimeter
-  const add = (x, y, z, v, kind, size = 1, tint = COOL) => {
-    const [tx, ty, tz] = tilt(x, y, z);
-    P.push(tx, ty, tz); C.push(v * tint[0], v * tint[1], v * tint[2]);
-    S.push(size * (0.7 + rnd() * 0.6)); K.push(kind);
+  const add = (p, v, kind, size = 1, tint = COOL) => {
+    P.push(p[0], p[1], p[2]);
+    C.push(v * tint[0], v * tint[1], v * tint[2]);
+    S.push(size * (0.7 + rnd() * 0.6));
+    K.push(kind);
   };
 
-  /* -------------------------------------------------------- buildings */
+  /* ---------------------------------------------------------- buildings */
+  const GRID = 14; // grid cells in each direction from the centre
   const roofs = [];
-  const facade = (ox, oz, ux, uz, w, h, tone, lights) => {
-    const floor = 0.075, step = 0.035 / Math.sqrt(budget);
-    for (let y = 0; y <= h; y += floor) {
-      for (let s = 0; s <= w; s += step) {
+  // a vertical face between two ground points, floors and window columns
+  const face = (ax, az, bx, bz, H, tone, lights) => {
+    const len = Math.hypot(bx - ax, bz - az);
+    const floor = 0.05, stepS = 0.035 / Math.sqrt(budget);
+    for (let s = 0; s <= len; s += stepS) {
+      const t = s / len, gx = ax + (bx - ax) * t, gz = az + (bz - az) * t;
+      for (let y = 0; y <= H; y += floor) {
         if (rnd() < 0.2) continue; // scan dropout
         const lit = lights && rnd() < 0.02;
-        add(ox + ux * s, GROUND + y, oz + uz * s, lit ? 1.1 : tone * (0.5 + rnd() * 0.35), lit ? 2 : 1, lit ? 1.5 : 0.9, lit ? LIT : COOL);
-      }
-    }
-    for (let s = 0; s <= w; s += 0.06) {
-      for (let y = 0; y <= h; y += step * 1.6) {
-        if (rnd() < 0.5) continue;
-        add(ox + ux * s, GROUND + y, oz + uz * s, tone * 0.42, 1, 0.8);
+        add(proj(gx, gz, y), lit ? 1.1 : tone * (0.5 + rnd() * 0.35), lit ? 2 : 1, lit ? 1.5 : 0.9, lit ? LIT : COOL);
       }
     }
     // hard vertical edges read brightest in a scan
-    for (let y = 0; y <= h; y += step * 0.7) {
-      add(ox, GROUND + y, oz, tone * 1.1, 1, 1);
-      add(ox + ux * w, GROUND + y, oz + uz * w, tone * 1.1, 1, 1);
+    for (let y = 0; y <= H; y += floor * 0.7) {
+      add(proj(ax, az, y), tone * 1.1, 1, 1);
+      add(proj(bx, bz, y), tone * 1.1, 1, 1);
     }
   };
-  const building = (x, z, w, d, h) => {
-    const dist = Math.hypot(x - CX, z - CZ);
-    const tone = 0.75 + Math.min(0.6, h * 0.15);
-    // the face toward the camera, the face toward the centre, and the roof
-    facade(x, z + d, 1, 0, w, h, tone, true);
-    facade(x < CX ? x + w : x, z + d, 0, -1, d, h, tone * 0.7, h > 0.8);
-    const rs = 0.05 / Math.sqrt(budget);
+  const building = (gx0, gz0, w, d, H) => {
+    const dist = Math.hypot(gx0 + w / 2, gz0 + d / 2);
+    const tone = 0.75 + Math.min(0.6, H * 0.5);
+    // the two faces that turn toward the viewer in the isometric view
+    face(gx0 + w, gz0, gx0 + w, gz0 + d, H, tone, H > 0.3);
+    face(gx0, gz0 + d, gx0 + w, gz0 + d, H, tone * 0.7, H > 0.3);
+    // roof: a sparse grid of points, edges brighter
+    const rs = 0.09 / Math.sqrt(budget);
     for (let a = 0; a <= w; a += rs) {
       for (let b = 0; b <= d; b += rs) {
         if (rnd() < 0.35) continue;
         const edge = a < rs || b < rs || a > w - rs || b > d - rs;
-        add(x + a, GROUND + h, z + b, edge ? tone : tone * 0.45, 3, edge ? 1 : 0.8);
+        add(proj(gx0 + a, gz0 + b, H), edge ? tone : tone * 0.45, 3, edge ? 1 : 0.8);
       }
     }
-    roofs.push({ x: x + w / 2, y: GROUND + h, z: z + d / 2, h, dist });
+    roofs.push({ x: proj(gx0 + w / 2, gz0 + d / 2, H)[0], y: proj(gx0 + w / 2, gz0 + d / 2, H)[1], gx: gx0 + w / 2, gz: gz0 + d / 2, h: H, dist });
   };
 
-  const BLOCK = 1.05, STREET = 0.32, PITCH = BLOCK + STREET;
-  for (let gx = -10; gx <= 10; gx++) {
-    for (let gz = 0; gz < 15; gz++) {
-      const bx = CX + gx * PITCH - BLOCK / 2;
-      const bz = -4.5 - gz * PITCH - BLOCK;
-      const dist = Math.hypot(bx - CX, (bz - CZ) * 0.9);
-      if (dist > 11.5) continue;
-      // towers peak at the centre and fall away toward the edges
-      const peak = Math.exp(-dist * dist / 14);
-      const parts = rnd() < 0.5 ? 1 : 2;
-      for (let p = 0; p < parts; p++) {
-        const w = parts === 1 ? BLOCK * (0.75 + rnd() * 0.2) : BLOCK * (0.42 + rnd() * 0.06);
-        const d = BLOCK * (0.6 + rnd() * 0.35);
-        const x = bx + (parts === 1 ? (BLOCK - w) / 2 : p * BLOCK * 0.52);
-        const z = bz + (BLOCK - d) * rnd();
-        const h = 0.16 + rnd() * 0.45 + peak * (1.2 + rnd() * 2.6) * (rnd() < 0.85 ? 1 : 0.3);
-        building(x, z, w, d, h);
-      }
+  // a district on a grid: towers peak at the centre, lower toward the edges
+  const BLOCK = 0.72, STREET = 0.28, PITCH = BLOCK + STREET;
+  for (let gx = -GRID; gx < GRID; gx++) {
+    for (let gz = -GRID; gz < GRID; gz++) {
+      const cx = gx * PITCH + STREET / 2, cz = gz * PITCH + STREET / 2;
+      const dist = Math.hypot(cx, cz) / (GRID * PITCH);
+      if (dist > 0.8) continue;
+      const peak = Math.exp(-dist * dist * 9);
+      // a few blocks are empty lots, which keeps the grid from looking stamped
+      if (rnd() < 0.12 + dist * 0.25) continue;
+      const w = BLOCK * (0.7 + rnd() * 0.25), d = BLOCK * (0.7 + rnd() * 0.25);
+      const H = 0.04 + rnd() * 0.12 + peak * (0.45 + rnd() * 0.9) * (rnd() < 0.85 ? 1 : 0.35);
+      building(cx, cz, w, d, H);
     }
   }
 
-  /* ------------------------------------- streets and their lights */
-  const sStep = 0.04 / Math.sqrt(budget);
-  const street = (x, z) => {
-    // a faint grid, with warm streetlights strung along it
-    if (rnd() < 0.1) add(x, GROUND + 0.01, z, 1.2 + rnd() * 0.5, 4, 2.2, WARM);
-    else if (rnd() < 0.6) add(x, GROUND, z, 0.35 + rnd() * 0.2, 0, 1);
+  /* ----------------------------------------------- streets and lights */
+  const sStep = 0.05 / Math.sqrt(budget);
+  const street = (p) => {
+    if (rnd() < 0.08) add([p[0], p[1] + 0.005, p[2]], 1.2 + rnd() * 0.5, 4, 2.2, WARM);
+    else if (rnd() < 0.5) add(p, 0.35 + rnd() * 0.2, 0, 1);
   };
-  for (let gx = -10; gx <= 11; gx++) {
-    const sx = CX + gx * PITCH - BLOCK / 2 - STREET / 2;
-    for (let z = -1; z > -27; z -= sStep) street(sx + (rnd() - 0.5) * 0.05, z);
+  for (let g = -GRID; g <= GRID; g++) {
+    const edge = g * PITCH - STREET / 2 + STREET / 2;
+    for (let t = -GRID * PITCH; t < GRID * PITCH; t += sStep) {
+      street(proj(edge, t)); // streets running along gz
+      street(proj(t, edge)); // streets running along gx
+    }
   }
-  for (let gz = 0; gz < 17; gz++) {
-    const sz = -4.5 - gz * PITCH + STREET / 2;
-    for (let x = CX - 15; x < CX + 15; x += sStep) street(x, sz + (rnd() - 0.5) * 0.05);
-  }
-  // a red perimeter line rings the core district along the streets
-  const ring = [[-3, 0], [3, 0], [3, -3], [4, -3], [4, -6], [-2, -6], [-2, -4], [-3, -4], [-3, 0]];
+  // a red perimeter line rings the core district, drawn along a street
+  const R = 0.5 * GRID * PITCH * 0.42;
+  const ring = [[-R, -R], [R, -R], [R, R], [-R, R], [-R, -R]];
   for (let i = 0; i < ring.length - 1; i++) {
     const [ax, az] = ring[i], [bx, bz] = ring[i + 1];
-    const x0 = CX + ax * PITCH - BLOCK / 2 - STREET / 2, z0 = -4.5 + az * PITCH + STREET / 2;
-    const x1 = CX + bx * PITCH - BLOCK / 2 - STREET / 2, z1 = -4.5 + bz * PITCH + STREET / 2;
-    const len = Math.hypot(x1 - x0, z1 - z0);
-    for (let s = 0; s <= len; s += 0.018) {
+    const len = Math.hypot(bx - ax, bz - az);
+    for (let s = 0; s <= len; s += 0.016) {
       const t = s / len;
-      add(x0 + (x1 - x0) * t, GROUND + 0.02, z0 + (z1 - z0) * t, 0.95, 5, 1.2, RED);
+      add(proj(ax + (bx - ax) * t, az + (bz - az) * t, 0.004), 0.95, 5, 1.2, RED);
     }
   }
 
@@ -134,34 +119,36 @@ export function createHeroWorld({ THREE, scene, reduced }) {
 
   const uniforms = {
     uTime: { value: 0 }, uDist: { value: 1000 }, uPx: { value: 1 }, uIntro: { value: reduced ? 1 : 0 },
-    uCenter: { value: new THREE.Vector3(...tilt(CX, GROUND, CZ)) },
   };
   const material = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms,
     vertexShader: `
-      uniform float uTime; uniform float uDist; uniform float uPx; uniform float uIntro; uniform vec3 uCenter;
+      uniform float uTime; uniform float uDist; uniform float uPx; uniform float uIntro;
       attribute vec3 aColor; attribute float aSize; attribute float aKind;
       varying vec3 vColor; varying float vAlpha;
       void main() {
         vec3 p = position;
-        float r = length((p - uCenter).xz);
-        // the scan resolves outward from the centre on load
-        float built = smoothstep(r - 0.8, r, uIntro * 15.0);
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
-        gl_Position = projectionMatrix * mv;
+        vec4 clip = projectionMatrix * mv;
+        gl_Position = clip;
+        vec2 ndc = clip.xy / max(clip.w, 0.0001);
         float depth = -mv.z;
-        gl_PointSize = max(1.2, aSize * uPx * 4.2 * uDist / depth);
-        float fog = exp(-max(0.0, depth / uDist - 2.6) * 0.22);
-        float rim = 1.0 - smoothstep(8.0, 12.0, r);
-        // a scan sweep passes over the city every few seconds
-        float sweep = mod(uTime * 1.4, 18.0) - 2.0;
-        float pulse = exp(-pow(r - sweep, 2.0) * 4.0);
+        gl_PointSize = max(1.2, aSize * uPx * 4.2);
+        // the scan resolves outward from the centre on load
+        float r = length(p.xy);
+        float built = smoothstep(r - 0.25, r, uIntro * 1.6 - 0.1);
+        // a scan sweep passes over the plan every few seconds
+        float sweep = mod(uTime * 0.35, 2.4) - 0.2;
+        float pulse = exp(-pow(r - sweep, 2.0) * 9.0);
         // lit windows flicker
         float s = fract(sin(dot(p.xy, vec2(12.9898, 78.233))) * 43758.5453);
         float flick = (aKind > 1.5 && aKind < 2.5) ? step(0.25, fract(s * 7.0 + uTime * 0.05 * s)) : 1.0;
-        vColor = aColor * (1.0 + pulse * (aKind < 0.5 ? 1.6 : 0.6));
-        float a = aKind < 0.5 ? 0.5 : aKind < 1.5 ? 0.58 : aKind < 2.5 ? 0.95 : aKind < 3.5 ? 0.5 : aKind < 4.5 ? 0.85 : 0.9;
-        vAlpha = a * fog * rim * built * flick;
+        // keep the plane behind the copy and the portrait: strongest low and
+        // centre, faded out across the headline column and the portrait
+        float mask = 0.03 + 0.97 * exp(-pow((ndc.x - 0.2) / 0.36, 2.0)) * exp(-pow((ndc.y + 0.35) / 0.5, 2.0));
+        vColor = aColor * (1.0 + pulse * (aKind < 0.5 ? 1.4 : 0.5));
+        float a = 0.55 * (aKind < 0.5 ? 0.42 : aKind < 1.5 ? 0.5 : aKind < 2.5 ? 0.85 : aKind < 3.5 ? 0.42 : aKind < 4.5 ? 0.75 : 0.8);
+        vAlpha = a * mask * built * flick;
       }`,
     fragmentShader: `
       varying vec3 vColor; varying float vAlpha;
@@ -177,21 +164,21 @@ export function createHeroWorld({ THREE, scene, reduced }) {
 
   /* -------------------------------------------- surveillance network */
   // hubs on the tallest towers; nearby rooftops wire into the closest hub
-  const tall = roofs.filter((r) => r.dist < 7).sort((a, b) => b.h - a.h);
+  const tall = roofs.filter((r) => r.dist < 0.45).sort((a, b) => b.h - a.h);
   const hubs = [];
   for (const r of tall) {
     if (hubs.length >= (mobile ? 3 : 4)) break;
-    if (hubs.every((h) => Math.hypot(h.x - r.x, h.z - r.z) > 3)) hubs.push(r);
+    if (hubs.every((h) => Math.hypot(h.x - r.x, h.y - r.y) > 0.25)) hubs.push(r);
   }
-  const leaves = roofs.filter((r) => r.dist < 6 && !hubs.includes(r)).sort(() => rnd() - 0.5).slice(0, mobile ? 8 : 13);
+  const leaves = roofs.filter((r) => r.dist < 0.4 && !hubs.includes(r)).sort(() => rnd() - 0.5).slice(0, mobile ? 8 : 13);
   const links = [];
   leaves.forEach((l) => {
     let best = hubs[0], bd = Infinity;
-    hubs.forEach((h) => { const d = Math.hypot(h.x - l.x, h.z - l.z); if (d < bd) { bd = d; best = h; } });
+    hubs.forEach((h) => { const d = Math.hypot(h.x - l.x, h.y - l.y); if (d < bd) { bd = d; best = h; } });
     if (best) links.push([best, l]);
   });
   for (let i = 0; i < hubs.length; i++) for (let j = i + 1; j < hubs.length; j++) if (j === i + 1 || rnd() < 0.4) links.push([hubs[i], hubs[j]]);
-  const at = (r) => tilt(r.x, r.y + 0.06, r.z); // nodes hover just above the roofs
+  const at = (r) => [r.x, r.y + 0.02, 0.01]; // nodes hover just above the roofs
 
   const lineV = [];
   links.forEach(([a, b]) => lineV.push(...at(a), ...at(b)));
@@ -273,22 +260,22 @@ export function createHeroWorld({ THREE, scene, reduced }) {
       height = h;
       const s = h / 2;
       field.scale.setScalar(s);
-      uniforms.uDist.value = s / Math.tan(Math.PI / 12); // camera distance, px
+      uniforms.uDist.value = s / Math.tan(Math.PI / 12);
       uniforms.uPx.value = Math.min(devicePixelRatio || 1, mobile ? 1.25 : 2);
-      // on narrow screens the city centre slides to the middle of the frame
-      field.position.x = (w / h < 1 ? -CX : -CX * 0.3) * s;
+      // the plan sits behind the portrait, so keep it centred on the screen
+      field.position.x = 0;
+      field.position.y = -0.12 * s;
     },
     update(time, progress, intro) {
       const t = reduced ? 0 : time;
       uniforms.uTime.value = t;
       uniforms.uIntro.value = intro;
-      // a slow orbit; scrolling dives the camera down into the streets
-      field.rotation.y = Math.sin(t * 0.04) * 0.04;
-      // accelerating dive into the towers: the journey field takes over
-      field.position.z = (progress * 1.2 + progress * progress * 6) * (height / 2);
+      // as the page scrolls the plan drifts down and away, the way the journey takes over
+      field.position.y = (-0.12 - progress * 0.35) * (height / 2);
+      field.position.z = -progress * 0.6 * (height / 2);
       const net = Math.max(0, intro * 1.4 - 0.4) * (1 - progress);
-      lineMaterial.opacity = 0.2 * net;
-      nodeUniforms.uAlpha.value = 0.9 * net;
+      lineMaterial.opacity = 0.16 * net;
+      nodeUniforms.uAlpha.value = 0.85 * net;
     },
     destroy() {
       [geometry, lineGeometry, nodeGeometry, pulseGeometry].forEach((g) => g.dispose());
