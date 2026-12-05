@@ -203,12 +203,12 @@ export function createHeroWorld({ THREE, scene, reduced }) {
     uTime: { value: 0 }, uPx: { value: 1 }, uShift: { value: 0 }, uL: { value: D }, uDist: { value: 1000 },
     uAppear: { value: reduced ? 1 : 0 }, uMask: { value: 0 }, uFade: { value: 1 }, uGain: { value: 1 },
     uVac: { value: 1 }, uLitA: { value: -1 }, uLitB: { value: -1 }, uEnvA: { value: 0 }, uEnvB: { value: 0 },
-    uP: { value: P }, uW: { value: W }, uR: { value: D * 0.5 }, uWaveR: { value: -5 },
+    uP: { value: P }, uW: { value: W }, uPulse: { value: 1 }, uTint: { value: new THREE.Color(1, 1, 1) }, uR: { value: D * 0.5 }, uWaveR: { value: -5 },
   };
   const head = `
     uniform float uTime; uniform float uPx; uniform float uShift; uniform float uL; uniform float uDist;
     uniform float uAppear; uniform float uMask; uniform float uFade; uniform float uGain; uniform float uVac;
-    uniform float uR; uniform float uWaveR;
+    uniform float uR; uniform float uWaveR; uniform float uPulse;
     varying float vA; varying vec3 vC;
     float wrapZ(float zc) { return mod(zc + uShift + uL * 0.5, uL) - uL * 0.5; }
     // shared visibility: wrap-edge fade, fog, empty top, copy dimming, bright centre / dim edges
@@ -238,14 +238,14 @@ export function createHeroWorld({ THREE, scene, reduced }) {
       float rad = length(vec2(aPos.x, zl));
       float front = exp(-pow((rad - uWaveR) / 0.3, 2.0));
       float passed = smoothstep(uWaveR + 0.2, uWaveR - 0.6, rad) * step(0.0, uWaveR);
-      vUv = uv; vN = normal; vY = position.y; vTall = clamp(aTint.w + passed * 0.8 + front * 0.7, 0.0, 1.4); vC = aTint.rgb;
+      vUv = uv; vN = normal; vY = position.y; vTall = clamp(aTint.w + (passed * 0.8 + front * 0.7) * uPulse, 0.0, 1.4); vC = aTint.rgb;
       vH = position.y * aDim.y; vId = aId; vDn = dn;
       vWin = vec2(uv.x * (abs(normal.x) > 0.5 ? aDim.z : aDim.x), 0.0);
       vLit = (abs(aId - uLitA) < 0.5 ? uEnvA : 0.0) + (abs(aId - uLitB) < 0.5 ? uEnvB : 0.0);
       vA = vis(clip, vec2(aPos.x, zl), dn, clamp(vLit, 0.0, 1.0));
     }`;
   const boxFS = `
-    uniform float uTime;
+    uniform float uTime; uniform vec3 uTint;
     varying float vA; varying vec3 vC; varying vec2 vUv; varying vec3 vN; varying float vY; varying float vTall;
     varying float vLit; varying vec2 vWin; varying float vH; varying float vDn; varying float vId;
     void main() {
@@ -269,6 +269,7 @@ export function createHeroWorld({ THREE, scene, reduced }) {
       vec3 base = mix(vC, vec3(0.62, 0.93, 1.0), clamp(vTall, 0.0, 1.0) * 0.6 + edge * 0.15);
       vec3 c = mix(base, vec3(0.45, 0.95, 1.0), lit * 0.8);
       a *= vA;
+      c *= uTint;
       gl_FragColor = vec4(c * a, a);
     }`;
   const gVS = head + `
@@ -282,7 +283,7 @@ export function createHeroWorld({ THREE, scene, reduced }) {
       vA = vis(clip, position.xz, -mv.z / uDist, 0.0);
     }`;
   const gFS = `
-    uniform float uP; uniform float uW;
+    uniform float uP; uniform float uW; uniform vec3 uTint;
     varying float vA; varying vec3 vC; varying vec2 vG;
     void main() {
       vec2 c = vec2((vG.x + uW * 0.5) / uP, vG.y / uP);
@@ -291,7 +292,7 @@ export function createHeroWorld({ THREE, scene, reduced }) {
       float major = 1.0 - smoothstep(0.0, 0.1, min(abs(fract(c.x / 9.0 + 0.5) - 0.5) * 9.0, abs(fract(c.y / 8.0 + 0.5) - 0.5) * 8.0));
       float dots = (1.0 - smoothstep(0.0, 0.12, length(f))) * 0.7;
       float a = (line * 0.08 + major * 0.18 + dots * 0.1 + 0.02) * vA;
-      gl_FragColor = vec4(vC * a, a);
+      gl_FragColor = vec4(vC * uTint * a, a);
     }`;
   const lineVS = head + `
     attribute vec4 aCol; attribute float aC;
@@ -304,8 +305,9 @@ export function createHeroWorld({ THREE, scene, reduced }) {
       vC = aCol.rgb; vA = aCol.a * vis(clip, p.xz, -mv.z / uDist, 0.0);
     }`;
   const lineFS = `
+    uniform vec3 uTint;
     varying float vA; varying vec3 vC;
-    void main() { gl_FragColor = vec4(vC * vA, vA); }`;
+    void main() { gl_FragColor = vec4(vC * uTint * vA, vA); }`;
   const ptVS = head + `
     attribute vec4 aCol; attribute float aSize;
     void main() {
@@ -362,9 +364,14 @@ export function createHeroWorld({ THREE, scene, reduced }) {
     return ok.length ? ok[(rnd() * ok.length) | 0] : null;
   };
 
+  // optional per-layer look, set by the page backdrop (world.js) so the same city
+  // carries through every section: { yaw, tilt, cy, gain, tint, pulse, waveR, vac }
+  let look = null;
   let scale = 1, last = 0, shift = 0, shiftRaw = 0, landA = null, landTo = 0, yawAcc = 0.5, born = -1;
   return {
     group: field,
+    radius: D * 0.5,
+    setLook(l) { look = l; },
     resize(w, h) {
       scale = h / 2;
       field.scale.setScalar(scale);
@@ -390,9 +397,9 @@ export function createHeroWorld({ THREE, scene, reduced }) {
         shift = lerp(landA, landTo, f);
       }
       yawAcc += dt * 0.045 * f;
-      const yaw = yawAcc + dive * 0.7;
-      field.rotation.set(a, yaw, 0);
-      field.position.set(0, (cy * dC) / CAM * scale, (CAM - dC) * scale);
+      const yaw = yawAcc + dive * 0.7 + (look ? look.yaw : 0);
+      field.rotation.set(a + (look ? look.tilt : 0), yaw, 0);
+      field.position.set(0, ((cy + (look ? look.cy : 0)) * dC) / CAM * scale, (CAM - dC) * scale);
 
       // selection: light up one or two towers at a time once landed
       if (f > 0.85 && !reduced) {
@@ -410,7 +417,7 @@ export function createHeroWorld({ THREE, scene, reduced }) {
         shared['uLit' + key].value = s.b ? s.b.id : -1;
         shared['uEnv' + key].value = env;
         const sel = sels[k];
-        sel.visible = env > 0.01 && f > 0.85;
+        sel.visible = env > 0.01 && f > 0.85 && !look;
         if (sel.visible) {
           sel.position.set(s.b.x, 0, wrapJs(s.b.z, shift));
           sel.material.opacity = env * 0.9 * (1 - smooth(0.1, 0.4, progress));
@@ -419,12 +426,14 @@ export function createHeroWorld({ THREE, scene, reduced }) {
 
       shared.uTime.value = t;
       shared.uShift.value = shift;
-      shared.uMask.value = f;
-      shared.uVac.value = f;
+      shared.uMask.value = look ? 0 : f;
+      shared.uVac.value = look ? look.vac : f;
       shared.uAppear.value = reduced ? 1 : smooth(0, 1, (t - born) / 1.1);
       shared.uFade.value = 1 - smooth(0.72, 1, progress);
       shared.uWaveR.value = progress < 0.02 ? -5 : lerp(0, D * 0.5 * 1.4, smooth(0.02, 0.72, progress));
-      shared.uGain.value = lerp(0.6, 1.0, f);
+      shared.uGain.value = look ? look.gain : lerp(0.6, 1.0, f);
+      shared.uPulse.value = look ? look.pulse : 1;
+      if (look) { shared.uWaveR.value = look.waveR; shared.uTint.value.setRGB(look.tint[0], look.tint[1], look.tint[2]); }
     },
     destroy() {
       boxGeo.dispose(); unit.dispose(); lineGeo.dispose(); ptGeo.dispose(); gGeo.dispose();

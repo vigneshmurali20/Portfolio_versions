@@ -17,6 +17,8 @@
  * Without WebGL (or on save-data) the page keeps its plain dark background.
  */
 
+import { createHeroWorld } from './heroWorld.js';
+
 const WORLDS = ['heaven', 'earth', 'ocean', 'abyss', 'hell'];
 
 /* ------------------------------------------------------------ formations */
@@ -158,7 +160,28 @@ export function createWorld({ reduced }) {
     const mobile = matchMedia('(max-width: 860px)').matches;
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.25 : 1.5));
     renderer.setClearColor(0x030404, 1);
+    renderer.autoClear = false;
     const scene = new THREE.Scene();
+    // the hero's city, carried behind every layer with its own look per layer
+    const cityScene = new THREE.Scene();
+    const city = createHeroWorld({ THREE, scene: cityScene, reduced });
+    const cityCam = new THREE.PerspectiveCamera(30, 1, 1, 10000);
+    const LOOKS = [
+      { yaw: 0, tilt: 0, cy: 0, gain: 0, tint: [1, 1, 1] },
+      { yaw: 0.5, tilt: -0.02, cy: -0.05, gain: 0.5, tint: [0.85, 0.95, 1.1] },
+      { yaw: 1.3, tilt: 0.04, cy: -0.12, gain: 0.42, tint: [0.7, 1, 1.1] },
+      { yaw: 2.2, tilt: -0.06, cy: -0.05, gain: 0.42, tint: [1.1, 0.98, 0.85] },
+      { yaw: 3.1, tilt: -0.1, cy: 0, gain: 0.55, tint: [1.2, 0.75, 0.55] },
+    ];
+    const mixLook = (w) => {
+      const i = Math.min(LOOKS.length - 2, Math.floor(w)), fr = Math.min(1, Math.max(0, w - i));
+      const e = fr * fr * (3 - 2 * fr), A = LOOKS[i], B = LOOKS[i + 1], l = (x, y) => x + (y - x) * e;
+      return {
+        yaw: l(A.yaw, B.yaw), tilt: l(A.tilt, B.tilt), cy: l(A.cy, B.cy), gain: l(A.gain, B.gain),
+        tint: [0, 1, 2].map((c) => l(A.tint[c], B.tint[c])),
+        vac: 0.6, pulse: Math.sin(Math.PI * fr), waveR: fr * city.radius * 1.5,
+      };
+    };
     const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 80);
     camera.position.set(0, 0, 6);
 
@@ -257,6 +280,11 @@ export function createWorld({ reduced }) {
       camera.aspect = innerWidth / innerHeight;
       camera.updateProjectionMatrix();
       uniforms.uH.value = innerHeight;
+      city.resize(innerWidth, innerHeight);
+      cityCam.aspect = innerWidth / innerHeight;
+      cityCam.position.set(0, 0, (innerHeight / 2) / Math.tan(Math.PI / 12));
+      cityCam.lookAt(0, 0, 0);
+      cityCam.updateProjectionMatrix();
     };
     size();
     addEventListener('resize', size);
@@ -295,7 +323,14 @@ export function createWorld({ reduced }) {
       points.rotation.y = reduced ? 0 : Math.sin(t * 0.03) * 0.08;
       incoming.rotation.y = points.rotation.y;
       incoming.visible = m > 0;
+      renderer.clear();
       renderer.render(scene, camera);
+      const lk = mixLook(Math.min(w, LOOKS.length - 1));
+      if (lk.gain > 0.01) {
+        city.setLook(lk);
+        city.update(now / 1000, 0, 1);
+        renderer.render(cityScene, cityCam);
+      }
     };
     raf = requestAnimationFrame(frame);
   }
