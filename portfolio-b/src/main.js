@@ -278,6 +278,12 @@ sheet.addEventListener('keydown', (e) => {
 const hero = $('[data-hero]');
 const portraitImg = $('[data-portrait]');
 let scene = null;
+// the flight into the landing view starts when the loader lifts
+let introGo = false;
+function beginHero3D() {
+  introGo = true;
+  scene?.begin?.();
+}
 
 const canWebGL = () => {
   try {
@@ -307,10 +313,12 @@ async function startHero3D() {
       cards: haloTools,
       tools,
       reduced,
+      holdIntro: true,
       onReady: () => root.classList.add('gl-ready'),
       onFirstDrag: () => $('.hero__hint')?.classList.add('is-done'),
       onHoverCard: (name) => setCursorLabel(typeof name === 'string' ? name : name ? 'Drag' : ''),
     });
+    if (introGo) scene.begin?.();
     $('[data-hero-gl]').addEventListener('webglcontextlost', () => {
       root.classList.remove('gl-ready');
       root.classList.add('no-gl');
@@ -618,10 +626,11 @@ function runLoader() {
       },
     })
       .to('.loader__mark, .loader__count, .loader__bar', { y: -30, opacity: 0, duration: 0.5, ease: 'power3.in', stagger: 0.05 })
-      .to(loader, { clipPath: 'inset(0 0 100% 0)', duration: 0.9, ease: 'expo.inOut' }, '-=0.1')
+      .to(loader, { opacity: 0, duration: 0.9, ease: 'power2.inOut' }, '-=0.1')
       .add(() => {
         root.classList.remove('is-loading');
         heroIntro();
+        beginHero3D();
         drone.emerge();
       }, '-=0.55')
       .add(() => loader.remove());
