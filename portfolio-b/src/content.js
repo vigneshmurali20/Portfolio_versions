@@ -180,6 +180,35 @@ export const aiPractices = [
 
 // Platform icons. `si` is a Simple Icons key (resolved at build time);
 // `glyph` is a built-in icon for brands Simple Icons doesn't carry.
+// Shown in the AI lab under "Currently building". status: 'building' | 'shipped'.
+export const currentProjectsIntro = { eyebrow: 'Now', title: 'Currently building' };
+export const currentProjects = [
+  {
+    title: 'Avatar video and content system',
+    status: 'building',
+    body: 'Avatar-based video generation with a content management system that publishes to YouTube and the website.',
+    tags: ['Video generation', 'CMS', 'YouTube'],
+  },
+  {
+    title: 'Menu optimisation with agents',
+    status: 'building',
+    body: 'A system where AI agents work on menu performance and suggest what to change.',
+    tags: ['AI agents', 'Automation'],
+  },
+  {
+    title: 'RAG assistant for L1 support',
+    status: 'building',
+    body: 'Retrieval answers for the L1 support team and clients: is it a bug, or a feature the company just launched?',
+    tags: ['RAG', 'Support', 'Retrieval'],
+  },
+  {
+    title: 'Organisation second brain',
+    status: 'shipped',
+    body: 'A shared knowledge base for the whole company. It feeds the RAG assistant above.',
+    tags: ['Knowledge base', 'RAG'],
+  },
+];
+
 export const aiTools = [
   {
     group: 'Agentic coding',
@@ -305,6 +334,11 @@ export const experience = [
       'Built Omni CRM, a customer data, automation and sales CRM that Claude operates through 46 MCP tools, in 2 days.',
       'Built Agent Canvas, a drag-and-drop workspace for Claude agents with an MCP server, in 2 days.',
       'Integrating Jev & Laya locally: 8,000+ records mapped, uploaded and classified in under 30 seconds.',
+      // recent and current projects, see also `currentProjects`
+      'Building an avatar-based video generation and content management system for YouTube and the website.',
+      'Building a menu optimisation system run by AI agents.',
+      'Building a RAG assistant for the L1 support team and clients, so they can quickly tell whether an issue is a bug or a newly launched feature.',
+      'Built the organisation\u2019s second brain, closely tied to the RAG assistant.',
     ],
     skills: 'UI/UX Design, Product Design, Graphic Design, Design Engineering, AI Agents & MCP, Automation.',
   },

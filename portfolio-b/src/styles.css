@@ -5264,3 +5264,16 @@ section {
   .hero .hero__portrait { object-position:center bottom; }
 }
 
+
+/* AI lab: currently building */
+.ai__now { margin-top: clamp(2rem, 4vw, 3.5rem); }
+.ai__now-grid { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; }
+.ai-now { display: flex; flex-direction: column; gap: 0.6rem; }
+.ai-now__status { align-self: flex-start; font: 600 0.68rem/1 var(--mono, ui-monospace, monospace); letter-spacing: 0.08em; text-transform: uppercase; padding: 0.35rem 0.6rem; border-radius: 999px; border: 1px solid currentColor; }
+.ai-now__status--building { color: #7fe3f5; }
+.ai-now__status--building::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 0.45rem; border-radius: 50%; background: currentColor; vertical-align: 1px; animation: ai-now-pulse 1.6s ease-in-out infinite; }
+.ai-now__status--shipped { color: #b6e07a; }
+.ai-now__tags { list-style: none; margin: auto 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.ai-now__tags li { font-size: 0.72rem; opacity: 0.7; padding: 0.2rem 0.5rem; border-radius: 6px; background: rgba(255,255,255,0.06); }
+@keyframes ai-now-pulse { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .ai-now__status--building::before { animation: none; } }
