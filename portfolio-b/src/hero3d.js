@@ -75,7 +75,8 @@ function halftone(photo, cols) {
   return { pos, size, kind, seed, cols };
 }
 
-export function createHero3D({ canvas, hero, portraitImg, portraitSrc, cards, reduced, onReady, onFirstDrag, onHoverCard }) {
+import { createHeroWorld } from './heroWorld.js';
+export function createHero3D({ canvas, hero, portraitImg, portraitSrc, cards, reduced, holdIntro, onReady, onFirstDrag, onHoverCard }) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
   renderer.setClearColor(0, 0);
   const mobile = () => matchMedia('(max-width: 860px)').matches;
@@ -84,8 +85,7 @@ export function createHero3D({ canvas, hero, portraitImg, portraitSrc, cards, re
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 1, 10000);
 
-  // the city is a looping video behind the canvas now (hero/city-loop.mp4)
-  const background = { group: new THREE.Group(), resize() {}, update() {}, destroy() {} };
+  const background = createHeroWorld({ THREE, scene, reduced });
   const foreground = createHeroForeground({ THREE, scene, reduced });
   const subject = new THREE.Group(); subject.name = 'hero-subject'; scene.add(subject);
 
@@ -178,7 +178,7 @@ export function createHero3D({ canvas, hero, portraitImg, portraitSrc, cards, re
   const logos = [];
   const state = {
     width: 1, height: 1, dist: 1, photo: { x: 0, y: 0, w: 1, h: 1 }, radius: 1, angle: 0, velocity: 0,
-    intro: reduced ? 1 : 0, pointer: { x: 0, y: 0, inside: false }, look: { x: 0, y: 0 },
+    hold: !!holdIntro && !reduced, intro: reduced ? 1 : 0, pointer: { x: 0, y: 0, inside: false }, look: { x: 0, y: 0 },
     dragging: false, lastX: 0, ready: false, visible: true, disposed: false,
   };
   const raycaster = new THREE.Raycaster();
@@ -234,8 +234,8 @@ export function createHero3D({ canvas, hero, portraitImg, portraitSrc, cards, re
     const hr = hero.getBoundingClientRect();
     const progress = reduced ? 0 : hero.dataset.cinemaPinned ? (hero.cinemaProgress || 0) : clamp(-hr.top / state.height, 0, 1);
     // wall-clock intro, so slow frames never stall the assembly
-    if (!state.start) state.start = now;
-    state.intro = reduced ? 1 : Math.min(1, (now - state.start) / 2600);
+    if (!state.start && !state.hold) state.start = now;
+    state.intro = reduced ? 1 : state.start ? Math.min(1, (now - state.start) / 2600) : 0;
     const intro = 1 - Math.pow(1 - state.intro, 3);
 
     // one camera for all three layers: a slow drift plus the pointer gives
@@ -341,7 +341,10 @@ export function createHero3D({ canvas, hero, portraitImg, portraitSrc, cards, re
     document.documentElement.classList.add('no-gl');
     console.warn('Hero scene fallback:', error);
   });
-  return { ready, renderer, destroy() {
+  // the loader lifts: the camera leaves street level and the page assembles
+  const begin = () => { state.hold = false; };
+  if (state.hold) setTimeout(begin, 9000);
+  return { ready, renderer, begin, destroy() {
     state.disposed = true; cancelAnimationFrame(raf); observer.disconnect(); resize.disconnect();
     background.destroy(); foreground.destroy();
     hero.removeEventListener('pointermove', point); hero.removeEventListener('pointerleave', leave);

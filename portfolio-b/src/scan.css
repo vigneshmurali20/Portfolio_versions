@@ -571,3 +571,13 @@ main > [data-world]:not([data-world='heaven'])::before {
 @media (prefers-reduced-motion: reduce) {
   .tb__slot::before, .tb__slot.is-target .tb__slot-ring { animation: none; }
 }
+
+/* loader: the flight over the city runs live behind the wordmark */
+.js .loader {
+  background: radial-gradient(ellipse at center, rgba(2, 3, 4, 0.55), rgba(2, 3, 4, 0.12) 75%, transparent);
+}
+.js.is-loading .hero > :not(.hero__gl),
+.js.is-loading .nav,
+.js.is-loading .hud {
+  visibility: hidden;
+}
