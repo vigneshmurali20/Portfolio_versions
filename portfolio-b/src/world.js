@@ -17,7 +17,7 @@
  * Without WebGL (or on save-data) the page keeps its plain dark background.
  */
 
-import { createHeroWorld } from './heroWorld.js';
+import { createHeroWorld } from './cityCloud.js';
 
 const WORLDS = ['heaven', 'earth', 'ocean', 'abyss', 'hell'];
 

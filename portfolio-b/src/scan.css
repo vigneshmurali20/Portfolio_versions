@@ -581,3 +581,10 @@ main > [data-world]:not([data-world='heaven'])::before {
 .js.is-loading .hud {
   visibility: hidden;
 }
+
+/* city point cloud: the readout tag that follows the building under the pointer */
+.city-tag { position: fixed; left: 0; top: 0; z-index: 40; pointer-events: none; opacity: 0; transition: opacity 0.18s; white-space: nowrap;
+  font: 500 0.66rem/1 var(--mono, ui-monospace, monospace); letter-spacing: 0.08em; color: #9fe9ff; padding: 0.4rem 0.55rem;
+  background: rgba(2,3,4,0.72); border: 1px solid rgba(120,220,255,0.35); border-radius: 4px; }
+.city-tag.on { opacity: 1; }
+@media (hover: none) { .city-tag { display: none; } }

@@ -75,7 +75,7 @@ function halftone(photo, cols) {
   return { pos, size, kind, seed, cols };
 }
 
-import { createHeroWorld } from './heroWorld.js';
+import { createHeroWorld } from './cityCloud.js';
 export function createHero3D({ canvas, hero, portraitImg, portraitSrc, cards, reduced, holdIntro, onReady, onFirstDrag, onHoverCard }) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
   renderer.setClearColor(0, 0);
@@ -86,6 +86,7 @@ export function createHero3D({ canvas, hero, portraitImg, portraitSrc, cards, re
   const camera = new THREE.PerspectiveCamera(30, 1, 1, 10000);
 
   const background = createHeroWorld({ THREE, scene, reduced });
+  const unbindCity = background.bindPointer({ camera, element: renderer.domElement });
   const foreground = createHeroForeground({ THREE, scene, reduced });
   const subject = new THREE.Group(); subject.name = 'hero-subject'; scene.add(subject);
 
@@ -346,7 +347,7 @@ export function createHero3D({ canvas, hero, portraitImg, portraitSrc, cards, re
   if (state.hold) setTimeout(begin, 9000);
   return { ready, renderer, begin, destroy() {
     state.disposed = true; cancelAnimationFrame(raf); observer.disconnect(); resize.disconnect();
-    background.destroy(); foreground.destroy();
+    unbindCity(); background.destroy(); foreground.destroy();
     hero.removeEventListener('pointermove', point); hero.removeEventListener('pointerleave', leave);
     canvas.removeEventListener('pointerdown', down); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
     subjectGeometry.dispose(); subjectMaterial.dispose(); shadeGeometry.dispose(); shadeMaterial.dispose(); photoGeometry.dispose(); photoMaterial.dispose(); photoUniforms.uMap.value?.dispose();
