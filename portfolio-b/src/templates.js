@@ -605,9 +605,8 @@ export const renderCaseStudies = (base = '') => {
   </section>`;
 };
 
-// More projects from Behance: self-hosted covers that link out. (Previously iframes; each iframe loaded only when it neared
-// the viewport, and a plain link keeps the project reachable (and crawlable)
-// if the embed is blocked.
+// More projects from Behance: Behance's own embed for each project (lazy-loaded as it nears the viewport), with a plain
+// link under it so the project stays reachable (and crawlable) if the embed is blocked.
 const renderBehanceMore = () => `
       <div class="bh-more">
         <div class="bh-more__head" data-reveal>
@@ -619,10 +618,10 @@ const renderBehanceMore = () => `
             .map(
               (p) => `
           <li class="bh-card" data-reveal>
-            <a class="bh-card__frame" href="https://www.behance.net/gallery/${p.id}/${p.slug}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true" data-cursor="Open">
+            <div class="bh-card__frame">
               <img src="images/behance/${p.id}.webp" alt="" width="808" height="632" loading="lazy" decoding="async" />
-              <span class="bh-card__scan" aria-hidden="true">Scanned · Behance</span>
-            </a>
+              <iframe src="https://www.behance.net/embed/project/${p.id}?ilo0=1" title="${esc(p.title)}, project on Behance" width="404" height="316" loading="lazy" allowfullscreen allow="clipboard-write" referrerpolicy="strict-origin-when-cross-origin" frameborder="0"></iframe>
+            </div>
             <a class="bh-card__link" href="https://www.behance.net/gallery/${p.id}/${p.slug}" target="_blank" rel="noopener">${esc(p.title)} ${icon('arrowUR')}<span class="sr-only"> (opens Behance in a new tab)</span></a>
           </li>`,
             )
