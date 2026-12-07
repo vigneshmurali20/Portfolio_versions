@@ -352,14 +352,14 @@ export const earlierRoles = [
 ];
 
 // Behance projects shown under the case studies as embeds. Add a project
-// by its id (the number in its Behance URL) and title; projects that already
+// by its id and slug (both from its Behance URL, behance.net/gallery/<id>/<slug>) and title; projects that already
 // have a case study above are left out, except where the Behance write-up is a separate piece.
 export const behanceProjects = [
-  { id: '258483967', title: 'Back Office' },
-  { id: '258482697', title: 'Kiosk Redesign' },
-  { id: '257513303', title: 'Omni Tracker' },
-  { id: '259594997', title: 'L1 Bot case study' },
-  { id: '259595121', title: 'Second Brain and RAG' },
+  { id: '258483967', slug: 'Back-Office', title: 'Back Office' },
+  { id: '258482697', slug: 'Kiosk-Redesign', title: 'Kiosk Redesign' },
+  { id: '257513303', slug: 'Omni-Tracker', title: 'Omni Tracker' },
+  { id: '259594997', slug: 'L1-Bot-Case-study', title: 'L1 Bot case study' },
+  { id: '259595121', slug: 'Second-Brain_RAG', title: 'Second Brain and RAG' },
 ];
 
 // Writing, posts and features across platforms. The home page shows the

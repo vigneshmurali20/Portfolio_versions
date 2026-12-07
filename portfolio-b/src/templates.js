@@ -619,11 +619,11 @@ const renderBehanceMore = () => `
             .map(
               (p) => `
           <li class="bh-card" data-reveal>
-            <a class="bh-card__frame" href="https://www.behance.net/gallery/${p.id}/" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true" data-cursor="Open">
+            <a class="bh-card__frame" href="https://www.behance.net/gallery/${p.id}/${p.slug}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true" data-cursor="Open">
               <img src="images/behance/${p.id}.webp" alt="" width="808" height="632" loading="lazy" decoding="async" />
               <span class="bh-card__scan" aria-hidden="true">Scanned · Behance</span>
             </a>
-            <a class="bh-card__link" href="https://www.behance.net/gallery/${p.id}/" target="_blank" rel="noopener">${esc(p.title)} ${icon('arrowUR')}<span class="sr-only"> (opens Behance in a new tab)</span></a>
+            <a class="bh-card__link" href="https://www.behance.net/gallery/${p.id}/${p.slug}" target="_blank" rel="noopener">${esc(p.title)} ${icon('arrowUR')}<span class="sr-only"> (opens Behance in a new tab)</span></a>
           </li>`,
             )
             .join('')}
