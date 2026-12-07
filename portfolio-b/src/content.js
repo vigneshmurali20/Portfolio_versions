@@ -330,7 +330,7 @@ export const experience = [
       'Built AI-assisted design automation and journey workflows that cut production time.',
       // latest projects, from the case studies on this site
       'Designed and built Omni Tracker, an admin panel and client portal on one codebase: idea to production in 3 days, 32 releases and 106 automated tests.',
-      'Designed the Omnicommerce B2B SaaS website on a system of 15 page templates.',
+      'Designed the OmniGreen B2B SaaS website on a system of 15 page templates.',
       'Built Omni CRM, a customer data, automation and sales CRM that Claude operates through 46 MCP tools, in 2 days.',
       'Built Agent Canvas, a drag-and-drop workspace for Claude agents with an MCP server, in 2 days.',
       'Integrating Jev & Laya locally: 8,000+ records mapped, uploaded and classified in under 30 seconds.',
@@ -353,10 +353,13 @@ export const earlierRoles = [
 
 // Behance projects shown under the case studies as embeds. Add a project
 // by its id (the number in its Behance URL) and title; projects that already
-// have a case study above are left out.
+// have a case study above are left out, except where the Behance write-up is a separate piece.
 export const behanceProjects = [
   { id: '258483967', title: 'Back Office' },
   { id: '258482697', title: 'Kiosk Redesign' },
+  { id: '257513303', title: 'Omni Tracker' },
+  { id: '259594997', title: 'L1 Bot case study' },
+  { id: '259595121', title: 'Second Brain and RAG' },
 ];
 
 // Writing, posts and features across platforms. The home page shows the

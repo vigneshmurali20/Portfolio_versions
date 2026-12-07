@@ -1,0 +1,6 @@
+{
+  "redirects": [
+    { "source": "/case-studies/omnicommerce", "destination": "/case-studies/omnigreen/", "permanent": true },
+    { "source": "/case-studies/omnicommerce/", "destination": "/case-studies/omnigreen/", "permanent": true }
+  ]
+}

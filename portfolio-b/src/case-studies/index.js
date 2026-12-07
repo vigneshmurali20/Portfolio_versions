@@ -9,8 +9,9 @@ import { readFileSync, existsSync } from 'node:fs';
 // Home-page order, and the short card copy the Figma pages do not carry.
 export const caseStudyOrder = [
   { slug: 'omni-tracker', kind: 'Product · Admin + client portal', accent: '#7f56d9' },
-  { slug: 'omnicommerce', kind: 'Website · B2B SaaS', accent: '#0a69c2' },
+  { slug: 'omnigreen', kind: 'Website · B2B SaaS', accent: '#0a69c2' },
   { slug: 'omni-crm', kind: 'Product · CRM + MCP', accent: '#3fae5a' },
+  { slug: 'second-brain', kind: 'Product · Knowledge system + RAG', accent: '#34d3c0' },
   { slug: 'agent-canvas', kind: 'Internal tool · Claude agents', accent: '#d97757' },
   { slug: 'jev-laya', kind: 'Automation · Local AI', accent: '#f0a23b' },
 ];

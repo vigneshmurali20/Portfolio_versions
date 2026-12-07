@@ -80,7 +80,7 @@ export default defineConfig(({ mode }) => ({
         writing: fileURLToPath(new URL('./writing/index.html', import.meta.url)),
         // case study pages, one per study (rendered by renderCaseStudyPage)
         ...Object.fromEntries(
-          ['omni-tracker', 'omnicommerce', 'omni-crm', 'agent-canvas', 'jev-laya']
+          ['omni-tracker', 'omnigreen', 'omni-crm', 'second-brain', 'agent-canvas', 'jev-laya']
             .filter((s) => existsSync(new URL(`./src/case-studies/${s}.json`, import.meta.url)))
             .map((s) => [
             `cs-${s}`,
