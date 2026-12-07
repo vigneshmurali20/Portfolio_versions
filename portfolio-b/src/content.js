@@ -359,6 +359,7 @@ export const behanceProjects = [
   { id: '258482697', title: 'Kiosk Redesign' },
   { id: '257513303', title: 'Omni Tracker' },
   { id: '259594997', title: 'L1 Bot case study' },
+  { id: '259595121', title: 'Second Brain and RAG' },
 ];
 
 // Writing, posts and features across platforms. The home page shows the
