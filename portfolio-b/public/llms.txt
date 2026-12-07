@@ -14,7 +14,7 @@ The portfolio focuses on product and UX/UI design for SaaS and web, mobile app d
 ## Case studies
 
 - [Omni Tracker case study](__SITE_URL__/case-studies/omni-tracker/): Omni Tracker is one home for every campaign we run
-- [Omnicommerce website case study](__SITE_URL__/case-studies/omnicommerce/): Omnicommerce is the unified OS for modern retail
+- [OmniGreen website case study](__SITE_URL__/case-studies/omnigreen/): OmniGreen is the unified OS for modern retail
 - [Omni CRM case study](__SITE_URL__/case-studies/omni-crm/): Omni CRM is one system for every customer touchpoint.
 - [Agent Canvas case study](__SITE_URL__/case-studies/agent-canvas/): Agent Canvas is where agent workflows become visible.
 - [Jev & Laya case study](__SITE_URL__/case-studies/jev-laya/): 8,000+ records classified in under 30 seconds.
