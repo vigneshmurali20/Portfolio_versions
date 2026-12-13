@@ -128,11 +128,17 @@ export function createWorld({ reduced }) {
       keys.push({ start: top - innerHeight, end: top, from: n, el: first });
     });
   };
-  const worldAt = (y) => {
+  // Live, not cached: pins, lazy images and fonts keep changing the layout, so the
+  // position of each layer's first section is read from the page every time. w runs
+  // n -> n + 1 while that section's top edge travels from the bottom of the screen to
+  // the top, so the backdrop and the content can never disagree about where it is.
+  const worldAt = () => {
     let w = 0;
     for (const k of keys) {
-      if (y >= k.end) w = k.from + 1;
-      else if (y > k.start) return k.from + (y - k.start) / (k.end - k.start);
+      const top = k.el.getBoundingClientRect().top;
+      if (top <= 0) w = k.from + 1;
+      else if (top < innerHeight) return k.from + 1 - top / innerHeight;
+      else break;
     }
     return w;
   };
