@@ -572,7 +572,7 @@ export function createHeroWorld({ THREE, scene, reduced }) {
   // optional per-layer look, set by the page backdrop (world.js) so the same city
   // carries through every section: { yaw, tilt, cy, gain, tint, pulse, waveR, vac }
   let look = null;
-  let scale = 1, last = 0, shift = 0, shiftRaw = 0, landA = null, landTo = 0, yawAcc = 0.5, born = -1, sweepT = 0;
+  let scale = 1, last = 0, shift = 0, shiftRaw = 0, landA = null, landTo = 0, yawAcc = 0.1, born = -1, sweepT = 0;
   return {
     group: field,
     radius: D * 0.5,
@@ -594,7 +594,7 @@ export function createHeroWorld({ THREE, scene, reduced }) {
       last = t;
       const f = reduced ? 1 : smooth(0, 1, intro);
       const dive = progress;
-      const a = lerp(0.13, 0.58, f) - dive * 0.15;
+      const a = lerp(0.13, 0.5, f) - dive * 0.15;
       const dC = lerp(3.7, 5.2, f) - dive * 0.9;
       const cy = lerp(0.3, -0.02, f) - dive * 0.06;
       if (f < 0.001) { shiftRaw += dt * 1.9; shift = shiftRaw; }
@@ -603,7 +603,7 @@ export function createHeroWorld({ THREE, scene, reduced }) {
         shift = lerp(landA, landTo, f);
       }
       shiftNow = shift;
-      yawAcc += dt * 0.045 * f;
+      yawAcc = 0.1 + Math.sin(t * 0.05) * 0.035; // near-straight: avenues stay close to the screen axes, with a slow sway
       const yaw = yawAcc + dive * 0.7 + (look ? look.yaw : 0);
       field.rotation.set(a + (look ? look.tilt : 0), yaw, 0);
       field.position.set(0, ((cy + (look ? look.cy : 0)) * dC) / CAM * scale, (CAM - dC) * scale);
@@ -642,7 +642,7 @@ export function createHeroWorld({ THREE, scene, reduced }) {
       shared.uSweep.value.set(lerp(-D * 0.6, D * 0.6, cyc), smooth(0, 0.08, cyc) * (1 - smooth(0.85, 1, cyc)) * f * (look ? 0 : 1));
 
       shared.uTime.value = t;
-      shared.uHeat.value = look ? Math.min(1, look.pulse * 1.5) : 0;
+      shared.uHeat.value = look ? Math.min(1, look.pulse * 1.1) : 0;
       shared.uShift.value = shift;
       shared.uMask.value = look ? 0 : f;
       shared.uVac.value = look ? look.vac : f;

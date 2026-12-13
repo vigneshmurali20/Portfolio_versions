@@ -168,14 +168,14 @@ export function createWorld({ reduced }) {
     const cityCam = new THREE.PerspectiveCamera(30, 1, 1, 10000);
     const LOOKS = [
       { yaw: 0, tilt: 0, cy: 0, gain: 0, tint: [1, 1, 1] },
-      { yaw: 0.5, tilt: -0.02, cy: -0.05, gain: 0.5, tint: [0.85, 0.95, 1.1] },
-      { yaw: 1.3, tilt: 0.04, cy: -0.12, gain: 0.42, tint: [0.7, 1, 1.1] },
-      { yaw: 2.2, tilt: -0.06, cy: -0.05, gain: 0.42, tint: [1.1, 0.98, 0.85] },
-      { yaw: 3.1, tilt: -0.1, cy: 0, gain: 0.55, tint: [1.2, 0.75, 0.55] },
+      { yaw: 0.16, tilt: -0.02, cy: -0.05, gain: 0.5, tint: [0.85, 0.95, 1.1] },
+      { yaw: 0.34, tilt: 0.03, cy: -0.12, gain: 0.42, tint: [0.7, 1, 1.1] },
+      { yaw: 0.54, tilt: -0.04, cy: -0.05, gain: 0.42, tint: [1.1, 0.98, 0.85] },
+      { yaw: 0.76, tilt: -0.07, cy: 0, gain: 0.55, tint: [1.2, 0.75, 0.55] },
     ];
     const mixLook = (w) => {
       const i = Math.min(LOOKS.length - 2, Math.floor(w)), fr = Math.min(1, Math.max(0, w - i));
-      const e = fr * fr * (3 - 2 * fr), A = LOOKS[i], B = LOOKS[i + 1], l = (x, y) => x + (y - x) * e;
+      const e = fr, A = LOOKS[i], B = LOOKS[i + 1], l = (x, y) => x + (y - x) * e;
       return {
         yaw: l(A.yaw, B.yaw), tilt: l(A.tilt, B.tilt), cy: l(A.cy, B.cy), gain: l(A.gain, B.gain),
         tint: [0, 1, 2].map((c) => l(A.tint[c], B.tint[c])),
@@ -325,13 +325,15 @@ export function createWorld({ reduced }) {
     addEventListener('pointermove', (e) => { pointer.x = e.clientX / innerWidth * 2 - 1; pointer.y = 1 - e.clientY / innerHeight * 2; }, { passive: true });
 
     root.classList.add('world-live');
-    let last = 0, raf = 0;
+    let last = 0, raf = 0, wSm = worldAt(scrollY);
     const frame = (now) => {
       raf = requestAnimationFrame(frame);
       if (document.hidden) return;
       if (now - last < 1000 / 45) return; // cap the backdrop at ~45 fps
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      const w = worldAt(scrollY);
+      // follow the scroll with a very short ease so the cut reads as one continuous move
+      wSm += (worldAt(scrollY) - wSm) * Math.min(1, dt * 14);
+      const w = reduced ? worldAt(scrollY) : wSm;
       const i = Math.min(F.length - 1, Math.floor(w));
       if (i !== base) { base = i; load(i); }
       let m = w - i;
@@ -356,7 +358,7 @@ export function createWorld({ reduced }) {
       incoming.rotation.y = points.rotation.y;
       incoming.visible = m > 0;
       // the glitch is a short burst at the middle of each cut
-      const gl = reduced ? 0 : Math.pow(Math.sin(Math.PI * (w - Math.floor(w))), 6);
+      const gl = reduced ? 0 : Math.pow(Math.sin(Math.PI * (w - Math.floor(w))), 12);
       const useRT = gl > 0.03;
       if (useRT) renderer.setRenderTarget(gRT);
       renderer.clear();
