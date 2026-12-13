@@ -113,38 +113,34 @@ export function createWorld({ reduced }) {
   const root = document.documentElement;
   const canvas = document.querySelector('[data-world-canvas]');
 
-  // scroll keyframes: each band moves w from n to n + 1 while it crosses mid-screen
-  let keys = [];
+  // Every section is a stop: the backdrop changes at each section edge, not only at
+  // the five layer changes. Each stop has its own city look (angle, district, tint);
+  // the layer (particle formation) changes only where data-world changes.
+  let secs = [];
   const measure = () => {
-    // Sections sit back to back. The boundary into each layer is the first
-    // section of that layer: the cut runs while its top edge travels from the
-    // bottom of the screen to the top, and peaks (m = 0.5) when that edge is
-    // exactly at mid-screen, where the particle field has collapsed to a line.
-    keys = [];
-    WORLDS.slice(1).forEach((w, n) => {
-      const first = document.querySelector(`main [data-world="${w}"], footer[data-world="${w}"]`);
-      if (!first) return;
-      const top = first.getBoundingClientRect().top + scrollY;
-      keys.push({ start: top - innerHeight, end: top, from: n, el: first });
-    });
+    const hero = document.querySelector('main .hero') || document.querySelector('main section');
+    const rest = [...document.querySelectorAll('main section:not(.hero), footer')].filter((e) => e !== hero && e.dataset.world);
+    secs = [hero, ...rest].filter(Boolean).map((el) => ({ el, world: Math.max(0, WORLDS.indexOf(el.dataset.world)) }));
+    if (secs[0]) secs[0].world = 0;
   };
-  // Live, not cached: pins, lazy images and fonts keep changing the layout, so the
-  // position of each layer's first section is read from the page every time. w runs
-  // n -> n + 1 while that section's top edge travels from the bottom of the screen to
-  // the top, so the backdrop and the content can never disagree about where it is.
-  const worldAt = () => {
-    let w = 0;
-    for (const k of keys) {
-      const top = k.el.getBoundingClientRect().top;
-      if (top <= 0) w = k.from + 1;
-      else if (top < innerHeight) return k.from + 1 - top / innerHeight;
+  // Live, not cached: pins, lazy images and fonts keep changing the layout, so each
+  // section's top is read from the page every time. frac runs 0 -> 1 while the edge of
+  // section cur + 1 travels from the bottom of the screen to the top.
+  const liveState = () => {
+    let cur = 0;
+    for (let k = 1; k < secs.length; k++) {
+      const top = secs[k].el.getBoundingClientRect().top;
+      if (top <= 0) cur = k;
+      else if (top < innerHeight) return { cur, edge: top, frac: 1 - top / innerHeight };
       else break;
     }
-    return w;
+    return { cur, edge: -1, frac: 0 };
   };
   let current = -1;
   const label = () => {
-    const now = Math.round(worldAt(scrollY));
+    if (!secs.length) return;
+    const st = liveState();
+    const now = secs[Math.min(secs.length - 1, st.cur + (st.frac > 0.5 ? 1 : 0))].world;
     if (now !== current) { current = now; root.dataset.worldNow = WORLDS[now]; }
   };
   measure(); label();
@@ -337,18 +333,17 @@ export function createWorld({ reduced }) {
       if (document.hidden) return;
       if (now - last < 1000 / 45) return; // cap the backdrop at ~45 fps
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      const w = worldAt(scrollY); // no lag: the wipe edge must sit exactly on the section edge
-      const i = Math.min(F.length - 1, Math.floor(w));
-      if (i !== base) { base = i; load(i); }
-      let m = w - i;
-      if (reduced) m = m < 0.5 ? 0 : 1; // no collapse: a straight swap
-      uniforms.uMix.value = m;
+      let st = liveState();
+      if (reduced) st = { cur: Math.min(secs.length - 1, st.cur + (st.frac > 0.5 ? 1 : 0)), edge: -1, frac: 0 };
+      const cur = st.cur, nxt = Math.min(secs.length - 1, cur + 1);
+      const wc = secs[cur].world, wn = secs[nxt].world;
+      if (wc !== base) { base = wc; load(wc); }
+      const wipe = !reduced && st.edge > 0 && nxt !== cur;
       // the incoming section's top edge glows while the beam sits on it
-      const k = keys[i];
-      const glow = k && m > 0 ? Math.max(0, 1 - Math.abs(m - 0.5) * 4) : 0;
-      if (k && k.el) k.el.style.setProperty('--beam', glow.toFixed(3));
-      if (lastBeam && lastBeam !== k?.el) lastBeam.style.setProperty('--beam', '0');
-      lastBeam = k?.el;
+      const bel = wipe ? secs[nxt].el : null;
+      if (bel) bel.style.setProperty('--beam', Math.max(0, 1 - Math.abs(st.frac - 0.5) * 4).toFixed(3));
+      if (lastBeam && lastBeam !== bel) lastBeam.style.setProperty('--beam', '0');
+      lastBeam = bel;
       uniforms.uTime.value = reduced ? 0 : now / 1000;
       // a slow drift and pointer parallax; reading inside a layer moves the
       // camera forward a little so the field never feels frozen
@@ -360,13 +355,11 @@ export function createWorld({ reduced }) {
       camera.lookAt(0, -0.3, -4);
       points.rotation.y = reduced ? 0 : Math.sin(t * 0.03) * 0.08;
       incoming.rotation.y = points.rotation.y;
-      incoming.visible = m > 0;
       // The cut is a wipe that rides the new section's top edge: above the edge the
       // previous layer, below it the next one, so the backdrop changes exactly where
       // the content changes and never before or after it.
-      const frac = w - Math.floor(w);
-      const wipe = !reduced && k && frac > 0.001 && frac < 0.999;
-      const gl = reduced ? 0 : Math.pow(Math.sin(Math.PI * frac), 12);
+      const frac = st.frac;
+      const gl = reduced ? 0 : Math.pow(Math.sin(Math.PI * frac), 12) * (wc !== wn ? 1 : 0.5);
       const useRT = gl > 0.03;
       const H = innerHeight, Wd = innerWidth, pr = renderer.getPixelRatio();
       const region = (y0, h) => { // y0 from the top of the screen, in css px
@@ -383,15 +376,22 @@ export function createWorld({ reduced }) {
           renderer.render(cityScene, cityCam);
         }
       };
-      const lookAt = (idx) => ({ ...mixLook(Math.min(idx, LOOKS.length - 1)), pulse: Math.sin(Math.PI * frac), waveR: frac * city.radius * 1.5 });
+      const lookAt = (k, fr) => {
+        const sct = secs[k], B = LOOKS[Math.min(sct.world, LOOKS.length - 1)], v = (a) => Math.sin(k * a);
+        return {
+          yaw: B.yaw + 0.12 * v(2.1), tilt: B.tilt + 0.02 * v(1.7), cy: B.cy + 0.03 * v(1.3),
+          gain: B.gain, tint: B.tint.map((c, n) => c * (1 + 0.07 * v(1.9 + n))), vac: 0.6,
+          dz: k * 0.9, pulse: Math.sin(Math.PI * fr), waveR: fr * city.radius * 1.5,
+        };
+      };
       if (useRT) renderer.setRenderTarget(gRT);
       if (wipe) {
-        const edge = Math.min(H, Math.max(0, k.el.getBoundingClientRect().top));
-        if (edge > 0) { region(0, edge); draw(0, lookAt(i)); }
-        if (edge < H) { region(edge, H - edge); draw(1, lookAt(i + 1)); }
+        const edge = Math.min(H, Math.max(0, st.edge));
+        if (edge > 0) { region(0, edge); draw(0, lookAt(cur, frac)); }
+        if (edge < H) { region(edge, H - edge); draw(wn !== wc ? 1 : 0, lookAt(nxt, frac)); }
         if (useRT) gRT.scissorTest = false; else renderer.setScissorTest(false);
       } else {
-        draw(Math.round(m), mixLook(Math.min(w, LOOKS.length - 1)));
+        draw(0, lookAt(cur, 0));
       }
       if (useRT) {
         renderer.setRenderTarget(null);

@@ -602,6 +602,7 @@ export function createHeroWorld({ THREE, scene, reduced }) {
         if (landA === null) { landA = shiftRaw; landTo = Math.ceil(landA / D) * D; }
         shift = lerp(landA, landTo, f);
       }
+      if (look && look.dz) shift += look.dz; // each section shows a different district
       shiftNow = shift;
       yawAcc = 0.1 + Math.sin(t * 0.05) * 0.035; // near-straight: avenues stay close to the screen axes, with a slow sway
       const yaw = yawAcc + dive * 0.7 + (look ? look.yaw : 0);
