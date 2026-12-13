@@ -125,10 +125,7 @@ export function createWorld({ reduced }) {
       const first = document.querySelector(`main [data-world="${w}"], footer[data-world="${w}"]`);
       if (!first) return;
       const top = first.getBoundingClientRect().top + scrollY;
-      // the cut starts as the new layer's edge enters at the bottom and is finished by the
-    // time that edge reaches 30% down the screen, so the backdrop has settled into the
-    // new layer before its heading is read
-    keys.push({ start: top - innerHeight * 0.95, end: top - innerHeight * 0.3, from: n, el: first });
+      keys.push({ start: top - innerHeight, end: top, from: n, el: first });
     });
   };
   const worldAt = (y) => {
@@ -328,15 +325,13 @@ export function createWorld({ reduced }) {
     addEventListener('pointermove', (e) => { pointer.x = e.clientX / innerWidth * 2 - 1; pointer.y = 1 - e.clientY / innerHeight * 2; }, { passive: true });
 
     root.classList.add('world-live');
-    let last = 0, raf = 0, wSm = worldAt(scrollY);
+    let last = 0, raf = 0;
     const frame = (now) => {
       raf = requestAnimationFrame(frame);
       if (document.hidden) return;
       if (now - last < 1000 / 45) return; // cap the backdrop at ~45 fps
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      // follow the scroll with a very short ease so the cut reads as one continuous move
-      wSm += (worldAt(scrollY) - wSm) * Math.min(1, dt * 14);
-      const w = reduced ? worldAt(scrollY) : wSm;
+      const w = worldAt(scrollY); // no lag: the wipe edge must sit exactly on the section edge
       const i = Math.min(F.length - 1, Math.floor(w));
       if (i !== base) { base = i; load(i); }
       let m = w - i;
@@ -360,17 +355,37 @@ export function createWorld({ reduced }) {
       points.rotation.y = reduced ? 0 : Math.sin(t * 0.03) * 0.08;
       incoming.rotation.y = points.rotation.y;
       incoming.visible = m > 0;
-      // the glitch is a short burst at the middle of each cut
-      const gl = reduced ? 0 : Math.pow(Math.sin(Math.PI * (w - Math.floor(w))), 12);
+      // The cut is a wipe that rides the new section's top edge: above the edge the
+      // previous layer, below it the next one, so the backdrop changes exactly where
+      // the content changes and never before or after it.
+      const frac = w - Math.floor(w);
+      const wipe = !reduced && k && frac > 0.001 && frac < 0.999;
+      const gl = reduced ? 0 : Math.pow(Math.sin(Math.PI * frac), 12);
       const useRT = gl > 0.03;
+      const H = innerHeight, Wd = innerWidth, pr = renderer.getPixelRatio();
+      const region = (y0, h) => { // y0 from the top of the screen, in css px
+        if (useRT) { gRT.scissorTest = true; gRT.scissor.set(0, Math.round((H - y0 - h) * pr), Math.round(Wd * pr), Math.round(h * pr)); }
+        else { renderer.setScissorTest(true); renderer.setScissor(0, H - y0 - h, Wd, h); }
+      };
+      const draw = (mm, lk) => {
+        uniforms.uMix.value = mm; incoming.visible = mm > 0;
+        renderer.clear();
+        renderer.render(scene, camera);
+        if (lk.gain > 0.01) {
+          city.setLook(lk);
+          city.update(now / 1000, 0, 1);
+          renderer.render(cityScene, cityCam);
+        }
+      };
+      const lookAt = (idx) => ({ ...mixLook(Math.min(idx, LOOKS.length - 1)), pulse: Math.sin(Math.PI * frac), waveR: frac * city.radius * 1.5 });
       if (useRT) renderer.setRenderTarget(gRT);
-      renderer.clear();
-      renderer.render(scene, camera);
-      const lk = mixLook(Math.min(w, LOOKS.length - 1));
-      if (lk.gain > 0.01) {
-        city.setLook(lk);
-        city.update(now / 1000, 0, 1);
-        renderer.render(cityScene, cityCam);
+      if (wipe) {
+        const edge = Math.min(H, Math.max(0, k.el.getBoundingClientRect().top));
+        if (edge > 0) { region(0, edge); draw(0, lookAt(i)); }
+        if (edge < H) { region(edge, H - edge); draw(1, lookAt(i + 1)); }
+        if (useRT) gRT.scissorTest = false; else renderer.setScissorTest(false);
+      } else {
+        draw(Math.round(m), mixLook(Math.min(w, LOOKS.length - 1)));
       }
       if (useRT) {
         renderer.setRenderTarget(null);
