@@ -125,7 +125,10 @@ export function createWorld({ reduced }) {
       const first = document.querySelector(`main [data-world="${w}"], footer[data-world="${w}"]`);
       if (!first) return;
       const top = first.getBoundingClientRect().top + scrollY;
-      keys.push({ start: top - innerHeight, end: top, from: n, el: first });
+      // the cut starts as the new layer's edge enters at the bottom and is finished by the
+    // time that edge reaches 30% down the screen, so the backdrop has settled into the
+    // new layer before its heading is read
+    keys.push({ start: top - innerHeight * 0.95, end: top - innerHeight * 0.3, from: n, el: first });
     });
   };
   const worldAt = (y) => {
@@ -168,14 +171,14 @@ export function createWorld({ reduced }) {
     const cityCam = new THREE.PerspectiveCamera(30, 1, 1, 10000);
     const LOOKS = [
       { yaw: 0, tilt: 0, cy: 0, gain: 0, tint: [1, 1, 1] },
-      { yaw: 0.5, tilt: -0.02, cy: -0.05, gain: 0.5, tint: [0.85, 0.95, 1.1] },
-      { yaw: 1.3, tilt: 0.04, cy: -0.12, gain: 0.42, tint: [0.7, 1, 1.1] },
-      { yaw: 2.2, tilt: -0.06, cy: -0.05, gain: 0.42, tint: [1.1, 0.98, 0.85] },
-      { yaw: 3.1, tilt: -0.1, cy: 0, gain: 0.55, tint: [1.2, 0.75, 0.55] },
+      { yaw: 0.16, tilt: -0.02, cy: -0.05, gain: 0.5, tint: [0.85, 0.95, 1.1] },
+      { yaw: 0.34, tilt: 0.03, cy: -0.12, gain: 0.42, tint: [0.7, 1, 1.1] },
+      { yaw: 0.54, tilt: -0.04, cy: -0.05, gain: 0.42, tint: [1.1, 0.98, 0.85] },
+      { yaw: 0.76, tilt: -0.07, cy: 0, gain: 0.55, tint: [1.2, 0.75, 0.55] },
     ];
     const mixLook = (w) => {
       const i = Math.min(LOOKS.length - 2, Math.floor(w)), fr = Math.min(1, Math.max(0, w - i));
-      const e = fr * fr * (3 - 2 * fr), A = LOOKS[i], B = LOOKS[i + 1], l = (x, y) => x + (y - x) * e;
+      const e = fr, A = LOOKS[i], B = LOOKS[i + 1], l = (x, y) => x + (y - x) * e;
       return {
         yaw: l(A.yaw, B.yaw), tilt: l(A.tilt, B.tilt), cy: l(A.cy, B.cy), gain: l(A.gain, B.gain),
         tint: [0, 1, 2].map((c) => l(A.tint[c], B.tint[c])),
@@ -289,17 +292,51 @@ export function createWorld({ reduced }) {
     size();
     addEventListener('resize', size);
 
+    // Section-cut glitch: during a cut the frame is drawn to a target, then to the
+    // screen through a chromatic split with horizontal tears (as in the reference).
+    // Outside a cut the scenes draw straight to the canvas, so it costs nothing.
+    const gRT = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: true });
+    const gScene = new THREE.Scene();
+    const gCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const gMat = new THREE.ShaderMaterial({
+      depthTest: false, depthWrite: false,
+      uniforms: { tMap: { value: gRT.texture }, uG: { value: 0 }, uT: { value: 0 } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `
+        uniform sampler2D tMap; uniform float uG; uniform float uT; varying vec2 vUv;
+        float h(float n) { return fract(sin(n * 91.345) * 47453.5453); }
+        void main() {
+          float band = floor(vUv.y * 34.0), tick = floor(uT * 14.0);
+          float r = h(band + tick * 7.13);
+          float tear = step(0.8, r) * (r - 0.8) * 5.0;        // a few rows slide sideways
+          float dx = (tear * 0.09 + (h(tick) - 0.5) * 0.01) * uG;
+          float split = (0.004 + 0.012 * h(tick + 3.0)) * uG;
+          vec2 uv = vec2(vUv.x + dx, vUv.y);
+          vec3 c = vec3(texture2D(tMap, uv + vec2(split, 0.0)).r, texture2D(tMap, uv).g, texture2D(tMap, uv - vec2(split, 0.0)).b);
+          c *= 1.0 - 0.14 * uG * step(0.5, fract(vUv.y * 360.0));    // scanlines
+          c += uG * 0.05 * step(0.93, r);                              // flicker on torn rows
+          gl_FragColor = vec4(c, 1.0);
+        }`,
+    });
+    gScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), gMat));
+    gScene.children[0].frustumCulled = false;
+    const sizeRT = () => { const v = renderer.getDrawingBufferSize(new THREE.Vector2()); gRT.setSize(v.x, v.y); };
+    sizeRT();
+    addEventListener('resize', sizeRT);
+
     const pointer = { x: 0, y: 0 }, look = { x: 0, y: 0 };
     addEventListener('pointermove', (e) => { pointer.x = e.clientX / innerWidth * 2 - 1; pointer.y = 1 - e.clientY / innerHeight * 2; }, { passive: true });
 
     root.classList.add('world-live');
-    let last = 0, raf = 0;
+    let last = 0, raf = 0, wSm = worldAt(scrollY);
     const frame = (now) => {
       raf = requestAnimationFrame(frame);
       if (document.hidden) return;
       if (now - last < 1000 / 45) return; // cap the backdrop at ~45 fps
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      const w = worldAt(scrollY);
+      // follow the scroll with a very short ease so the cut reads as one continuous move
+      wSm += (worldAt(scrollY) - wSm) * Math.min(1, dt * 14);
+      const w = reduced ? worldAt(scrollY) : wSm;
       const i = Math.min(F.length - 1, Math.floor(w));
       if (i !== base) { base = i; load(i); }
       let m = w - i;
@@ -323,6 +360,10 @@ export function createWorld({ reduced }) {
       points.rotation.y = reduced ? 0 : Math.sin(t * 0.03) * 0.08;
       incoming.rotation.y = points.rotation.y;
       incoming.visible = m > 0;
+      // the glitch is a short burst at the middle of each cut
+      const gl = reduced ? 0 : Math.pow(Math.sin(Math.PI * (w - Math.floor(w))), 12);
+      const useRT = gl > 0.03;
+      if (useRT) renderer.setRenderTarget(gRT);
       renderer.clear();
       renderer.render(scene, camera);
       const lk = mixLook(Math.min(w, LOOKS.length - 1));
@@ -330,6 +371,12 @@ export function createWorld({ reduced }) {
         city.setLook(lk);
         city.update(now / 1000, 0, 1);
         renderer.render(cityScene, cityCam);
+      }
+      if (useRT) {
+        renderer.setRenderTarget(null);
+        gMat.uniforms.uG.value = gl; gMat.uniforms.uT.value = now / 1000;
+        renderer.clear();
+        renderer.render(gScene, gCam);
       }
     };
     raf = requestAnimationFrame(frame);

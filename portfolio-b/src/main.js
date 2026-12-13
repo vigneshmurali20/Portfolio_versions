@@ -469,10 +469,10 @@ function descents() {
     });
     if (!reduced) {
       // the band copy flies toward you with the camera
-      gsap.fromTo($('.descent__inner', band), { scale: 0.82, opacity: 0, filter: 'blur(6px)' }, {
+      gsap.fromTo($('.descent__inner', band), { scale: 0.86 }, {
         keyframes: [
-          { scale: 1, opacity: 1, filter: 'blur(0px)', duration: 0.45 },
-          { scale: 1.6, opacity: 0, filter: 'blur(8px)', duration: 0.55, ease: 'power2.in' },
+          { scale: 1, duration: 0.5 },
+          { scale: 1.3, duration: 0.5, ease: 'none' },
         ],
         ease: 'none',
         scrollTrigger: { trigger: band, start: 'top 85%', end: 'bottom 15%', scrub: true },
@@ -510,9 +510,9 @@ function depthFlow() {
     gsap.timeline({
       scrollTrigger: { trigger: el, start: 'top bottom', end: 'bottom top', scrub: 0.35, invalidateOnRefresh: true },
     })
-      .fromTo(el, { z: -900, opacity: 0, transformPerspective: 1000 }, { z: 0, opacity: 1, ease: 'power3.out', duration: inD })
+      .fromTo(el, { z: -360, transformPerspective: 1000 }, { z: 0, ease: 'power3.out', duration: inD })
       .to(el, { duration: () => Math.max(0.0001, 1 - inD() - outD()) })
-      .to(el, { z: 480, opacity: 0, ease: 'power2.in', duration: outD });
+      .to(el, { z: 180, ease: 'power2.in', duration: outD });
   });
 }
 
