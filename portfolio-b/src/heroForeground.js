@@ -47,7 +47,7 @@ export function createHeroForeground({ THREE, scene, reduced }) {
     uRush: { value: 0 }, uAlpha: { value: 0 },
   };
   const material = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms,
+    transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, uniforms,
     vertexShader: `
       uniform float uTime; uniform float uHalf; uniform float uDist; uniform float uPx; uniform float uRush;
       attribute vec3 aColor; attribute float aSize; attribute float aAlpha;

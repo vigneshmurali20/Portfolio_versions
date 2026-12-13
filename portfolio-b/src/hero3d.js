@@ -95,7 +95,7 @@ export function createHero3D({ canvas, hero, portraitImg, portraitSrc, cards, re
     uCell: { value: 3 }, uPointer: { value: new THREE.Vector3() }, uSolid: { value: 0 }, uAspect: { value: 0.56 }, uRadius: { value: 0.2 },
   };
   const subjectMaterial = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, uniforms: subjectUniforms,
+    transparent: true, depthWrite: false, depthTest: false, uniforms: subjectUniforms,
     vertexShader: `
       uniform float uTime; uniform float uProgress; uniform float uIntro; uniform float uCell; uniform vec3 uPointer;
       uniform float uSolid; uniform float uAspect; uniform float uRadius;
@@ -147,7 +147,7 @@ export function createHero3D({ canvas, hero, portraitImg, portraitSrc, cards, re
   // fades out so the particles underneath show through
   const photoUniforms = { uMap: { value: null }, uSolid: subjectUniforms.uSolid, uPointer: subjectUniforms.uPointer, uAspect: subjectUniforms.uAspect, uRadius: subjectUniforms.uRadius };
   const photoMaterial = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, uniforms: photoUniforms,
+    transparent: true, depthWrite: false, depthTest: false, uniforms: photoUniforms,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `
       uniform sampler2D uMap; uniform float uSolid; uniform vec3 uPointer; uniform float uAspect; uniform float uRadius;
@@ -167,7 +167,7 @@ export function createHero3D({ canvas, hero, portraitImg, portraitSrc, cards, re
 
   // a soft pool of shadow behind the figure separates it from the city
   const shadeMaterial = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, uniforms: { uAlpha: { value: 0 } },
+    transparent: true, depthWrite: false, depthTest: false, uniforms: { uAlpha: { value: 0 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'uniform float uAlpha; varying vec2 vUv; void main(){ vec2 q = (vUv - 0.5) * vec2(1.0, 1.25); float a = 1.0 - smoothstep(0.12, 0.5, length(q)); gl_FragColor = vec4(0.0, 0.004, 0.012, a * 0.82 * uAlpha); }',
   });
@@ -332,7 +332,7 @@ export function createHero3D({ canvas, hero, portraitImg, portraitSrc, cards, re
     subjectGeometry.setAttribute('aKind', new THREE.Float32BufferAttribute(h.kind, 1));
     subjectGeometry.setAttribute('aSeed', new THREE.Float32BufferAttribute(h.seed, 1));
     images.forEach(({ tool, image }) => {
-      const material = new THREE.MeshBasicMaterial({ map: logoTexture(image), transparent: true, depthWrite: false, opacity: 0 });
+      const material = new THREE.MeshBasicMaterial({ map: logoTexture(image), transparent: true, depthWrite: false, depthTest: false, opacity: 0 });
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
       mesh.userData.name = tool.name; halo.add(mesh); logos.push({ mesh, material, hover: 0 });
     });
