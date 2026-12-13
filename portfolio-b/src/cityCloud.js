@@ -594,9 +594,9 @@ export function createHeroWorld({ THREE, scene, reduced }) {
       last = t;
       const f = reduced ? 1 : smooth(0, 1, intro);
       const dive = progress;
-      const a = lerp(0.13, 0.5, f) - dive * 0.15;
-      const dC = lerp(3.7, 5.2, f) - dive * 0.9;
-      const cy = lerp(0.3, -0.02, f) - dive * 0.06;
+      const a = lerp(0.13, 0.2, f) - dive * 0.15;
+      const dC = lerp(3.7, 4.3, f) - dive * 0.9;
+      const cy = lerp(0.3, 0.1, f) - dive * 0.06;
       if (f < 0.001) { shiftRaw += dt * 1.9; shift = shiftRaw; }
       else {
         if (landA === null) { landA = shiftRaw; landTo = Math.ceil(landA / D) * D; }
