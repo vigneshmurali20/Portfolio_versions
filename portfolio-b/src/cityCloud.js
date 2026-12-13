@@ -353,13 +353,109 @@ export function createHeroWorld({ THREE, scene, reduced }) {
       float a = (line * 0.045 + major * 0.1 + 0.016) * vA;
       gl_FragColor = vec4(vC * uTint, a);
     }`;
-  const mk = (vertexShader, fragmentShader) => new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+  const mk = (vertexShader, fragmentShader, depth = false) => new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, depthTest: depth, blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide, uniforms: shared, vertexShader, fragmentShader,
   });
   const ground = new THREE.Mesh(gGeo, mk(gVS, gFS)); ground.renderOrder = 0;
-  const points = new THREE.Points(geometry, mk(ptVS, ptFS)); points.renderOrder = 2;
+  const points = new THREE.Points(geometry, mk(ptVS, ptFS, true)); points.renderOrder = 2;
   [ground, points].forEach((o) => { o.frustumCulled = false; field.add(o); });
+
+  // ---------- occluders: depth-only solid boxes under every building ----------
+  // Learned from the Tokyo reference: the buildings are opaque, so the lines of the far
+  // side of a block never show through the near side. The boxes write depth but no
+  // colour; the point cloud then depth-tests against them. Inset so the surface points
+  // sit just in front of the solid.
+  const INSET = 0.003;
+  const oPos = [], oZc = [], oIdx = [];
+  for (const p of parts) {
+    const x0 = p.x - p.w / 2 + INSET, x1 = p.x + p.w / 2 - INSET, z0 = p.z - p.d / 2 + INSET, z1 = p.z + p.d / 2 - INSET, y1 = Math.max(0.001, p.h - INSET);
+    const b = oPos.length / 3;
+    for (const [vx, vy, vz] of [[x0, 0, z0], [x1, 0, z0], [x1, 0, z1], [x0, 0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]]) { oPos.push(vx, vy, vz); oZc.push(p.z); }
+    // 4 sides + roof
+    for (const f of [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [4, 5, 6, 7]]) oIdx.push(b + f[0], b + f[1], b + f[2], b + f[0], b + f[2], b + f[3]);
+  }
+  const oGeo = new THREE.BufferGeometry();
+  oGeo.setAttribute('position', new THREE.Float32BufferAttribute(oPos, 3));
+  oGeo.setAttribute('aZc', new THREE.Float32BufferAttribute(oZc, 1));
+  oGeo.setIndex(oIdx);
+  const occluder = new THREE.Mesh(oGeo, new THREE.ShaderMaterial({
+    colorWrite: false, depthWrite: true, depthTest: true, side: THREE.DoubleSide, uniforms: shared,
+    vertexShader: head + `
+      attribute float aZc;
+      void main() {
+        vec3 p = vec3(position.x, position.y, wrapZ(aZc) + (position.z - aZc));
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }`,
+    fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }',
+  }));
+  occluder.renderOrder = 1; occluder.frustumCulled = false; field.add(occluder);
+
+  // ---------- traffic and crowd: streaks that flow along the avenues ----------
+  // Cars run both lanes of every avenue (warm head, red tail by direction); a crowd
+  // churns through the crossing nearest downtown, like the scramble crossing in the video.
+  const T = { a: [], b: [], s: [], v: [], r: [], pos: [] };
+  const car = (axis, fixed, v) => { T.a.push(axis); T.b.push(fixed); T.s.push(rnd()); T.v.push(v); T.r.push(rnd()); T.pos.push(0, 0, 0); };
+  const dens = mobile ? 8 : 18;
+  for (let i = 0; i < COLS; i += 9) for (const lane of [-1, 1]) {
+    const n = Math.round(D * dens);
+    for (let k = 0; k < n; k++) car(0, i * P - W / 2 + lane * P * 0.2, lane * (0.5 + rnd() * 0.5));
+  }
+  for (let j = 0; j < ROWS; j += 8) for (const lane of [-1, 1]) {
+    const n = Math.round(W * dens);
+    for (let k = 0; k < n; k++) car(1, j * P - D / 2 + lane * P * 0.2, lane * (0.5 + rnd() * 0.5));
+  }
+  let cross = { x: 0, z: 0, d: 1e9 };
+  for (let i = 0; i < COLS; i += 9) for (let j = 0; j < ROWS; j += 8) {
+    const cx = i * P - W / 2, cz = j * P - D / 2, d = Math.hypot(cx - DT.x, cz - DT.z);
+    if (d < cross.d) cross = { x: cx, z: cz, d };
+  }
+  const CROWD = mobile ? 500 : 1500;
+  for (let k = 0; k < CROWD; k++) car(2, (rnd() - 0.5) * 2, (rnd() < 0.5 ? -1 : 1) * (0.25 + rnd() * 0.35));
+  const tGeo = new THREE.BufferGeometry();
+  tGeo.setAttribute('position', new THREE.Float32BufferAttribute(T.pos, 3));
+  tGeo.setAttribute('aA', new THREE.Float32BufferAttribute(T.a, 1));
+  tGeo.setAttribute('aB', new THREE.Float32BufferAttribute(T.b, 1));
+  tGeo.setAttribute('aS', new THREE.Float32BufferAttribute(T.s, 1));
+  tGeo.setAttribute('aV', new THREE.Float32BufferAttribute(T.v, 1));
+  tGeo.setAttribute('aR', new THREE.Float32BufferAttribute(T.r, 1));
+  shared.uCross = { value: new THREE.Vector3(cross.x, cross.z, P * 0.85) };
+  const trVS = head + `
+    uniform vec3 uCross; uniform float uSize; uniform float uW;
+    attribute float aA; attribute float aB; attribute float aS; attribute float aV; attribute float aR;
+    void main() {
+      vec3 p; float zc;
+      if (aA < 0.5) {                       // runs along Z
+        zc = aS * uL - uL * 0.5 + aV * uTime;
+        p = vec3(aB, 0.0035, wrapZ(zc));
+      } else if (aA < 1.5) {                // runs along X
+        float x = mod(aS * uW + aV * uTime, uW) - uW * 0.5;
+        zc = aB;
+        p = vec3(x, 0.0035, wrapZ(zc));
+      } else {                              // crowd in the crossing
+        float h = floor(aR * 4.0) * 0.7853982;
+        vec2 dir = vec2(cos(h), sin(h)), per = vec2(-dir.y, dir.x);
+        float along = (fract(aS + aV * uTime * 0.35) * 2.0 - 1.0) * uCross.z;
+        float side = aB * uCross.z * 0.42;
+        vec2 o = dir * along + per * side;
+        zc = uCross.y;
+        p = vec3(uCross.x + o.x, 0.004, wrapZ(zc) + o.y);
+      }
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
+      vec4 clip = projectionMatrix * mv;
+      gl_Position = clip;
+      float dn = -mv.z / uDist;
+      float crowd = step(1.5, aA);
+      vec3 head = vec3(1.0, 0.86, 0.62), tail = vec3(1.0, 0.28, 0.2), ice = vec3(0.82, 0.93, 1.0);
+      vec3 col = mix(aV > 0.0 ? head : tail, ice, crowd);
+      float tw = 0.65 + 0.35 * sin(uTime * 6.0 + aR * 40.0);
+      float px = uSize * (1.9 + crowd * 0.3) * uPx / max(dn, 0.0001);
+      gl_PointSize = clamp(px, 1.5, 6.0 * uPx);
+      vC = col * uTint;
+      vA = mix(1.0, 0.7 * tw, crowd) * vis(clip, p.xz, dn, 0.0) * clamp(px, 0.3, 1.0);
+    }`;
+  const traffic = new THREE.Points(tGeo, mk(trVS, ptFS, true));
+  traffic.renderOrder = 2; traffic.frustumCulled = false; field.add(traffic);
 
   // selection markers: a ground ring and a beam around each lit tower
   const ringPts = [];
@@ -543,7 +639,7 @@ export function createHeroWorld({ THREE, scene, reduced }) {
     },
     destroy() {
       geometry.dispose(); gGeo.dispose();
-      [ground, points].forEach((o) => o.material.dispose());
+      [ground, points, traffic, occluder].forEach((o) => { o.geometry !== geometry && o.geometry.dispose(); o.material.dispose(); });
       sels.forEach((l) => { l.geometry.dispose(); l.material.dispose(); });
       tag?.remove();
       scene.remove(field);
