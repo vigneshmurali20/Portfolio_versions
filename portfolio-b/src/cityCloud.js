@@ -243,7 +243,7 @@ export function createHeroWorld({ THREE, scene, reduced }) {
     uHover: { value: -1 }, uHoverEnv: { value: 0 }, uRipple: { value: new THREE.Vector4(0, 0, 0, 0) },
     uSweep: { value: new THREE.Vector2(-9, 0) }, uSize: { value: 2.1 },
     uP: { value: P }, uW: { value: W }, uR: { value: D * 0.5 }, uWaveR: { value: -5 }, uPulse: { value: 1 },
-    uTint: { value: new THREE.Color(1, 1, 1) }, uSpray: { value: new THREE.Vector3(0.45, 0.92, 1) },
+    uTint: { value: new THREE.Color(1, 1, 1) }, uHeat: { value: 0 }, uDT: { value: new THREE.Vector2(DT.x, DT.z) }, uSpray: { value: new THREE.Vector3(0.45, 0.92, 1) },
   };
   const head = `
     uniform float uTime; uniform float uPx; uniform float uShift; uniform float uL; uniform float uDist;
@@ -343,21 +343,37 @@ export function createHeroWorld({ THREE, scene, reduced }) {
       vA = vis(clip, position.xz, -mv.z / uDist, 0.0);
     }`;
   const gFS = `
-    uniform float uP; uniform float uW; uniform vec3 uTint;
+    uniform float uP; uniform float uW; uniform vec3 uTint; uniform float uHeat; uniform vec2 uDT; uniform float uTime; uniform float uR; uniform float uFade; uniform float uAppear; uniform float uGain;
     varying float vA; varying vec3 vC; varying vec2 vG;
+    // purple -> red -> amber -> pale yellow, like the density map in the reference
+    vec3 heatRamp(float t) {
+      vec3 a = vec3(0.16, 0.02, 0.38), b = vec3(0.85, 0.18, 0.42), c = vec3(1.0, 0.62, 0.15), d = vec3(1.0, 0.96, 0.6);
+      return t < 0.4 ? mix(a, b, t / 0.4) : t < 0.75 ? mix(b, c, (t - 0.4) / 0.35) : mix(c, d, (t - 0.75) / 0.25);
+    }
     void main() {
       vec2 c = vec2((vG.x + uW * 0.5) / uP, vG.y / uP);
       vec2 f = abs(fract(c + 0.5) - 0.5);
       float line = 1.0 - smoothstep(0.0, 0.05, min(f.x, f.y));
       float major = 1.0 - smoothstep(0.0, 0.08, min(abs(fract(c.x / 9.0 + 0.5) - 0.5) * 9.0, abs(fract(c.y / 8.0 + 0.5) - 0.5) * 8.0));
       float a = (line * 0.045 + major * 0.1 + 0.016) * vA;
-      gl_FragColor = vec4(vC * uTint, a);
+      // heat map: avenues carry the load, downtown is the hottest, streets pulse with flow
+      vec2 q = vG / uP;
+      float roadX = 1.0 - smoothstep(0.0, 0.7, abs(fract(q.x / 9.0 + 0.5) - 0.5) * 9.0);
+      float roadZ = 1.0 - smoothstep(0.0, 0.7, abs(fract(q.y / 8.0 + 0.5) - 0.5) * 8.0);
+      float road = max(roadX, roadZ);
+      float core = exp(-dot(vG - uDT, vG - uDT) / 1.8);
+      float flow = 0.5 + 0.5 * sin(dot(vG, vec2(7.0, 5.0)) - uTime * 2.2);
+      float heat = clamp(0.06 + road * (0.35 + 0.5 * core) + core * 0.25 + road * flow * 0.12, 0.0, 1.0);
+      vec3 hc = heatRamp(heat) * (0.35 + heat * 0.9);
+      float edgeF = 1.0 - smoothstep(0.5, 0.95, length(vG) / uR);
+      float ha = uHeat * (0.25 + heat * 0.75) * edgeF * uFade * uAppear * min(1.0, uGain * 1.6) * 0.85;
+      gl_FragColor = vec4(mix(vC * uTint, hc, clamp(uHeat * 1.3, 0.0, 1.0)), a + ha);
     }`;
   const mk = (vertexShader, fragmentShader, depth = false) => new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, depthTest: depth, blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide, uniforms: shared, vertexShader, fragmentShader,
   });
-  const ground = new THREE.Mesh(gGeo, mk(gVS, gFS)); ground.renderOrder = 0;
+  const ground = new THREE.Mesh(gGeo, mk(gVS, gFS, true)); ground.renderOrder = 1.5;
   const points = new THREE.Points(geometry, mk(ptVS, ptFS, true)); points.renderOrder = 2;
   [ground, points].forEach((o) => { o.frustumCulled = false; field.add(o); });
 
@@ -626,6 +642,7 @@ export function createHeroWorld({ THREE, scene, reduced }) {
       shared.uSweep.value.set(lerp(-D * 0.6, D * 0.6, cyc), smooth(0, 0.08, cyc) * (1 - smooth(0.85, 1, cyc)) * f * (look ? 0 : 1));
 
       shared.uTime.value = t;
+      shared.uHeat.value = look ? Math.min(1, look.pulse * 1.5) : 0;
       shared.uShift.value = shift;
       shared.uMask.value = look ? 0 : f;
       shared.uVac.value = look ? look.vac : f;

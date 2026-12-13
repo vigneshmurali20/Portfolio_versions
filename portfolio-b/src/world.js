@@ -289,6 +289,38 @@ export function createWorld({ reduced }) {
     size();
     addEventListener('resize', size);
 
+    // Section-cut glitch: during a cut the frame is drawn to a target, then to the
+    // screen through a chromatic split with horizontal tears (as in the reference).
+    // Outside a cut the scenes draw straight to the canvas, so it costs nothing.
+    const gRT = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: true });
+    const gScene = new THREE.Scene();
+    const gCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const gMat = new THREE.ShaderMaterial({
+      depthTest: false, depthWrite: false,
+      uniforms: { tMap: { value: gRT.texture }, uG: { value: 0 }, uT: { value: 0 } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `
+        uniform sampler2D tMap; uniform float uG; uniform float uT; varying vec2 vUv;
+        float h(float n) { return fract(sin(n * 91.345) * 47453.5453); }
+        void main() {
+          float band = floor(vUv.y * 34.0), tick = floor(uT * 14.0);
+          float r = h(band + tick * 7.13);
+          float tear = step(0.8, r) * (r - 0.8) * 5.0;        // a few rows slide sideways
+          float dx = (tear * 0.09 + (h(tick) - 0.5) * 0.01) * uG;
+          float split = (0.004 + 0.012 * h(tick + 3.0)) * uG;
+          vec2 uv = vec2(vUv.x + dx, vUv.y);
+          vec3 c = vec3(texture2D(tMap, uv + vec2(split, 0.0)).r, texture2D(tMap, uv).g, texture2D(tMap, uv - vec2(split, 0.0)).b);
+          c *= 1.0 - 0.14 * uG * step(0.5, fract(vUv.y * 360.0));    // scanlines
+          c += uG * 0.05 * step(0.93, r);                              // flicker on torn rows
+          gl_FragColor = vec4(c, 1.0);
+        }`,
+    });
+    gScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), gMat));
+    gScene.children[0].frustumCulled = false;
+    const sizeRT = () => { const v = renderer.getDrawingBufferSize(new THREE.Vector2()); gRT.setSize(v.x, v.y); };
+    sizeRT();
+    addEventListener('resize', sizeRT);
+
     const pointer = { x: 0, y: 0 }, look = { x: 0, y: 0 };
     addEventListener('pointermove', (e) => { pointer.x = e.clientX / innerWidth * 2 - 1; pointer.y = 1 - e.clientY / innerHeight * 2; }, { passive: true });
 
@@ -323,6 +355,10 @@ export function createWorld({ reduced }) {
       points.rotation.y = reduced ? 0 : Math.sin(t * 0.03) * 0.08;
       incoming.rotation.y = points.rotation.y;
       incoming.visible = m > 0;
+      // the glitch is a short burst at the middle of each cut
+      const gl = reduced ? 0 : Math.pow(Math.sin(Math.PI * (w - Math.floor(w))), 6);
+      const useRT = gl > 0.03;
+      if (useRT) renderer.setRenderTarget(gRT);
       renderer.clear();
       renderer.render(scene, camera);
       const lk = mixLook(Math.min(w, LOOKS.length - 1));
@@ -330,6 +366,12 @@ export function createWorld({ reduced }) {
         city.setLook(lk);
         city.update(now / 1000, 0, 1);
         renderer.render(cityScene, cityCam);
+      }
+      if (useRT) {
+        renderer.setRenderTarget(null);
+        gMat.uniforms.uG.value = gl; gMat.uniforms.uT.value = now / 1000;
+        renderer.clear();
+        renderer.render(gScene, gCam);
       }
     };
     raf = requestAnimationFrame(frame);
