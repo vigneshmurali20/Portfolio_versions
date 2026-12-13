@@ -120,13 +120,19 @@ export function createHeroWorld({ THREE, scene, reduced }) {
     const len = Math.hypot(x1 - x0, y1 - y0, z1 - z0), n = Math.max(2, Math.round(len * lam));
     for (let k = 0; k < n; k++) { const u = (k + 0.5) / n; emit(x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, z0 + (z1 - z0) * u, zc, c, a, size, 0, id, glow, 1); }
   };
-  const boxEdges = (p, y0, y1, a, size) => {
-    const x0 = p.x - p.w / 2, x1 = p.x + p.w / 2, z0 = p.z - p.d / 2, z1 = p.z + p.d / 2;
-    for (const yy of [y0, y1]) {
-      edgeLine(x0, yy, z0, x1, yy, z0, p.z, p.t, a, size, p.id, p.glow); edgeLine(x1, yy, z0, x1, yy, z1, p.z, p.t, a, size, p.id, p.glow);
-      edgeLine(x1, yy, z1, x0, yy, z1, p.z, p.t, a, size, p.id, p.glow); edgeLine(x0, yy, z1, x0, yy, z0, p.z, p.t, a, size, p.id, p.glow);
+  // building outlines are real lines (as in the reference), not dotted points
+  const L = { pos: [], col: [], id: [], zc: [], glow: [] };
+  const lineSeg = (x0, y0, z0, x1, y1, z1, zc, c, a, id, glow) => {
+    L.pos.push(x0, y0, z0, x1, y1, z1);
+    for (let k = 0; k < 2; k++) { L.col.push(c[0], c[1], c[2], a); L.id.push(id); L.zc.push(zc); L.glow.push(glow); }
+  };
+  const boxEdges = (p, y0, y1, a) => {
+    const x0 = p.x - p.w / 2, x1 = p.x + p.w / 2, z0 = p.z - p.d / 2, z1 = p.z + p.d / 2, b = y0 + 0.0012;
+    for (const yy of [b, y1]) {
+      lineSeg(x0, yy, z0, x1, yy, z0, p.z, p.t, a, p.id, p.glow); lineSeg(x1, yy, z0, x1, yy, z1, p.z, p.t, a, p.id, p.glow);
+      lineSeg(x1, yy, z1, x0, yy, z1, p.z, p.t, a, p.id, p.glow); lineSeg(x0, yy, z1, x0, yy, z0, p.z, p.t, a, p.id, p.glow);
     }
-    for (const [vx, vz] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]) edgeLine(vx, y0, vz, vx, y1, vz, p.z, p.t, a, size, p.id, p.glow);
+    for (const [vx, vz] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]) lineSeg(vx, b, vz, vx, y1, vz, p.z, p.t, a, p.id, p.glow);
   };
   // a face as a window lattice: floor lines full and bright, windows irregular, a few lit
   const face = (p, along, fixed, sign, wFace) => {
@@ -473,6 +479,40 @@ export function createHeroWorld({ THREE, scene, reduced }) {
   const traffic = new THREE.Points(tGeo, mk(trVS, ptFS, true));
   traffic.renderOrder = 2; traffic.frustumCulled = false; field.add(traffic);
 
+  // ---------- outlines ----------
+  const lGeo = new THREE.BufferGeometry();
+  lGeo.setAttribute('position', new THREE.Float32BufferAttribute(L.pos, 3));
+  lGeo.setAttribute('aCol', new THREE.Float32BufferAttribute(L.col, 4));
+  lGeo.setAttribute('aId', new THREE.Float32BufferAttribute(L.id, 1));
+  lGeo.setAttribute('aZc', new THREE.Float32BufferAttribute(L.zc, 1));
+  lGeo.setAttribute('aGlow', new THREE.Float32BufferAttribute(L.glow, 1));
+  const lnVS = head + `
+    uniform float uLitA; uniform float uLitB; uniform float uEnvA; uniform float uEnvB;
+    uniform float uHover; uniform float uHoverEnv; uniform vec3 uSpray; uniform vec4 uRipple;
+    attribute vec4 aCol; attribute float aId; attribute float aZc; attribute float aGlow;
+    void main() {
+      float zl = wrapZ(aZc);
+      vec3 p = vec3(position.x, position.y, zl + (position.z - aZc));
+      float rd = distance(p.xz, uRipple.xy);
+      float front = exp(-pow((rd - uRipple.z) / 0.16, 2.0)) * uRipple.w;
+      p.y += front * 0.012;
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
+      vec4 clip = projectionMatrix * mv;
+      gl_Position = clip;
+      float dn = -mv.z / uDist;
+      float rad = length(vec2(position.x, zl));
+      float E = clamp(aGlow + (smoothstep(uWaveR + 0.2, uWaveR - 0.6, rad) * step(0.0, uWaveR) * 0.8 + exp(-pow((rad - uWaveR) / 0.3, 2.0)) * 0.7) * uPulse, 0.0, 1.4);
+      float sel = clamp((abs(aId - uLitA) < 0.5 ? uEnvA : 0.0) + (abs(aId - uLitB) < 0.5 ? uEnvB : 0.0) + (abs(aId - uHover) < 0.5 ? uHoverEnv : 0.0), 0.0, 1.0);
+      vec3 col = mix(aCol.rgb, vec3(0.9, 0.97, 1.0), clamp(E, 0.0, 1.0) * 0.4);
+      col = mix(col, uSpray, sel * 0.85);
+      col = mix(col, vec3(1.0, 0.98, 0.92), front * 0.9);
+      vC = col * uTint;
+      vA = min(1.0, aCol.a * (0.85 + 0.35 * E) + sel * 0.4) * vis(clip, vec2(position.x, zl), dn, sel);
+    }`;
+  const lnFS = 'varying float vA; varying vec3 vC; void main() { gl_FragColor = vec4(vC, vA); }';
+  const outlines = new THREE.LineSegments(lGeo, mk(lnVS, lnFS, true));
+  outlines.renderOrder = 2; outlines.frustumCulled = false; field.add(outlines);
+
   // selection markers: a ground ring and a beam around each lit tower
   const ringPts = [];
   const rs = 0.085;
@@ -657,7 +697,7 @@ export function createHeroWorld({ THREE, scene, reduced }) {
     },
     destroy() {
       geometry.dispose(); gGeo.dispose();
-      [ground, points, traffic, occluder].forEach((o) => { o.geometry !== geometry && o.geometry.dispose(); o.material.dispose(); });
+      [ground, points, traffic, occluder, outlines].forEach((o) => { o.geometry !== geometry && o.geometry.dispose(); o.material.dispose(); });
       sels.forEach((l) => { l.geometry.dispose(); l.material.dispose(); });
       tag?.remove();
       scene.remove(field);
