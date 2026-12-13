@@ -125,7 +125,10 @@ export function createWorld({ reduced }) {
       const first = document.querySelector(`main [data-world="${w}"], footer[data-world="${w}"]`);
       if (!first) return;
       const top = first.getBoundingClientRect().top + scrollY;
-      keys.push({ start: top - innerHeight, end: top, from: n, el: first });
+      // the cut starts as the new layer's edge enters at the bottom and is finished by the
+    // time that edge reaches 30% down the screen, so the backdrop has settled into the
+    // new layer before its heading is read
+    keys.push({ start: top - innerHeight * 0.95, end: top - innerHeight * 0.3, from: n, el: first });
     });
   };
   const worldAt = (y) => {
