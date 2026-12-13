@@ -1,0 +1,276 @@
+{
+ "slug": "second-brain",
+ "figmaCanvas": "282:5132",
+ "title": "OmniGreen Second Brain",
+ "hero": {
+  "tags": [
+   "Internal tool",
+   "Knowledge system",
+   "RAG",
+   "Support ops",
+   "Source-grounded",
+   "Product + Build",
+   "Case study"
+  ],
+  "titleLines": [
+   "The OmniGreen",
+   "Second Brain",
+   "built on evidence"
+  ],
+  "meta": [
+   {
+    "label": "Category",
+    "value": "Internal knowledge system"
+   },
+   {
+    "label": "Scope",
+    "value": "capture to support answer"
+   },
+   {
+    "label": "Project",
+    "value": "OmniGreen Second Brain"
+   },
+   {
+    "label": "Designed by",
+    "value": "Vignesh Murali"
+   }
+  ],
+  "stats": [],
+  "about": "OmniGreen needed a way to carry decisions, product context and support knowledge from meetings and individual workspaces into everyday team workflows. The Second Brain is a shared workflow built on linked Markdown, reviewable publishing and source-grounded retrieval: people capture context in Obsidian, approved knowledge is published to a private repository, and people or agents retrieve it for support and product work. I designed the workflow and its vault presentation, implemented a recurring meeting-note sync with verified local retrieval, and prototyped an L1 support flow across Slack and internal chat."
+ },
+ "modules": [
+  {
+   "n": 1,
+   "name": "01 Hero",
+   "file": "m01.webp",
+   "w": 2000,
+   "h": 2184,
+   "heading": [
+    "The OmniGreen",
+    "Second Brain",
+    "built on evidence"
+   ],
+   "lede": "A shared knowledge workflow for decisions, product context, and support.",
+   "text": [
+    "Internal tool",
+    "Knowledge system",
+    "RAG",
+    "Support ops",
+    "Source-grounded",
+    "Product + Build",
+    "Case study",
+    "The OmniGreen Second Brain built on evidence",
+    "A shared knowledge workflow for decisions, product context, and support.",
+    "Category: Internal knowledge system. Scope: capture to support answer.",
+    "Project: OmniGreen Second Brain. Designed by: Vignesh Murali.",
+    "Day-three campaign rule: a synthetic note in the vault explorer, with source, decision and implementation status."
+   ],
+   "alt": "Hero of the OmniGreen Second Brain case study: the headline “The OmniGreen Second Brain built on evidence” above a vault explorer showing a linked-note graph and an inspector for a selected note.",
+   "draftRemoved": false,
+   "bg": "#0a0b0f"
+  },
+  {
+   "n": 2,
+   "name": "02 Problem",
+   "file": "m02.webp",
+   "w": 2000,
+   "h": 1981,
+   "pill": "The problem",
+   "heading": [
+    "Decisions were hard",
+    "to find, and harder",
+    "to verify"
+   ],
+   "lede": "Decisions and follow-ups lived across meetings, personal notes, repositories, documentation and task tools. A teammate needed to know where to look, and which source to trust.",
+   "text": [
+    "The problem",
+    "Decisions were hard to find, and harder to verify",
+    "Decisions and follow-ups lived across meetings, personal notes, repositories, documentation and task tools. A teammate needed to know where to look, and which source to trust.",
+    "Meetings: summaries were hard to reuse. Decisions, blockers and owner-specific tasks sat inside one long digest.",
+    "Personal notes: useful context lived in individual workspaces, invisible to the rest of the team.",
+    "Repos, docs and tasks: four more places to look, and no signal on which version was current.",
+    "A teammate asks: what did we decide about the campaign message that has not been delivered by day three, and which note is the current one?",
+    "What a broad-access agent could do: repeat stale information, leak private context, act beyond the task."
+   ],
+   "alt": "Three fragmented sources (meetings, personal notes, repos and tasks), a teammate’s question about a decision, and three risks of giving an agent broad access.",
+   "draftRemoved": false,
+   "bg": "#f5f4f1"
+  },
+  {
+   "n": 3,
+   "name": "03 Design decisions",
+   "file": "m03.webp",
+   "w": 2000,
+   "h": 1860,
+   "pill": "Design decisions",
+   "heading": [
+    "Write freely,",
+    "publish with review,",
+    "answer within scope"
+   ],
+   "lede": "Personal authoring, approved publishing and scoped retrieval, with a human check before anything reaches a customer.",
+   "text": [
+    "Design decisions",
+    "Write freely, publish with review, answer within scope",
+    "Author: personal notes. Obsidian vaults stay personal and people publish team knowledge selectively.",
+    "Review: reviewed Markdown. Approved notes live in a private repository and pull requests make every change attributable and reversible.",
+    "Index: search index. Rebuilt from approved Markdown and filtered by audience, role, freshness and approval.",
+    "Answer: support draft. GPT or Claude drafts from authorized evidence, or abstains when evidence is weak.",
+    "Verify: human check. The L1 team verifies, follows up and raises real bugs in the existing ticket flow.",
+    "Resolved bugs return through a separate, reviewed learning path: a drafted lesson, a human approval, then a re-index.",
+    "Personal authoring: capture in Obsidian, in your own workspace. Personal vaults stay separate.",
+    "Approved publishing: anyone can propose a note. Automation checks metadata, sensitivity, duplicates and sources, and owners resolve ambiguous or high-impact changes.",
+    "Scoped retrieval: filter by audience, tenant, role, freshness and approval. Retrieved text is evidence only and never carries authority to act."
+   ],
+   "alt": "Architecture of the Second Brain in five stages (personal notes, reviewed Markdown, search index, support draft, human check), a return path for resolved bugs, and three principles: personal authoring, approved publishing and scoped retrieval.",
+   "draftRemoved": false,
+   "bg": "#0a0b0f"
+  },
+  {
+   "n": 4,
+   "name": "04 Capture to retrieval",
+   "file": "m04.webp",
+   "w": 2000,
+   "h": 2087,
+   "pill": "Capture to retrieval",
+   "heading": [
+    "From a meeting",
+    "to a note anyone",
+    "can retrieve"
+   ],
+   "lede": "Follow one synthetic decision through the loop. Atomic notes keep every decision findable on its own and linked to its evidence.",
+   "text": [
+    "Capture to retrieval",
+    "From a meeting to a note anyone can retrieve",
+    "Step 1, digest: the sync writes a linked digest for the meeting.",
+    "Step 2, atomic note: the decision becomes its own note, linked back to the digest. Date Dec 4, source digest section 2, decision: send the fallback if not delivered by day three, status: implementation tracked separately.",
+    "Step 3, index refresh: the local index is rebuilt from the curated vault. Note added, links resolved, index rebuilt.",
+    "Step 4, search result: a short query, campaign day three, returns the new rule as the top result.",
+    "When knowledge changes: a later meeting adds a dependency to an existing blocker. The original source stays and no second task is created."
+   ],
+   "alt": "Four steps from a synthetic meeting decision to a retrievable note: digest, atomic note, index refresh and search result, plus an example of a note updated with its history kept.",
+   "draftRemoved": false,
+   "bg": "#f5f4f1"
+  },
+  {
+   "n": 5,
+   "name": "05 Explore the vault",
+   "file": "m05.webp",
+   "w": 2000,
+   "h": 2080,
+   "pill": "Explore the vault",
+   "heading": [
+    "Linked notes",
+    "show related work",
+    "before you ask"
+   ],
+   "lede": "Search for a known topic, zoom to explore relationships, then follow direct links to verify.",
+   "text": [
+    "Explore the vault",
+    "Linked notes show related work before you ask",
+    "Search for a known topic, zoom to explore relationships, then follow direct links to verify. Node size shows how connected a note is and colour shows its group.",
+    "Inspector: Day-three campaign rule, a decision from Dec 4, with evidence from the meeting digest and four neighbouring notes.",
+    "Verify: open the linked source to confirm. If the system cannot verify something, it says so.",
+    "Reduced-motion state: nodes hold still, and selection and zoom still work."
+   ],
+   "alt": "A reconstructed vault graph with a selected note, its neighbours highlighted, search, zoom and fit controls, and an inspector panel listing evidence and neighbouring notes.",
+   "draftRemoved": false,
+   "bg": "#0a0b0f"
+  },
+  {
+   "n": 6,
+   "name": "06 L1 support",
+   "file": "m06.webp",
+   "w": 2000,
+   "h": 2020,
+   "pill": "L1 support",
+   "heading": [
+    "A grounded draft,",
+    "inside the tools",
+    "the team already uses"
+   ],
+   "lede": "The assistant is read-only. It drafts from approved evidence; the L1 team verifies the answer, follows up with the client and raises real bugs through the existing ticket flow.",
+   "text": [
+    "L1 support",
+    "A grounded draft, inside the tools the team already uses",
+    "The assistant is read-only. It drafts from approved evidence and the L1 team verifies the answer, follows up with the client and raises real bugs.",
+    "Synthetic Slack thread: a support agent asks whether a missing export option is a bug or a new launch. The assistant replies with a draft that is not sent to the customer, cites a release note and passes it to L1 to verify.",
+    "Internal L1 chat: evidence for the answer with source links that open only for signed-in users with access, and a not-verified warning when no source supports a claim.",
+    "Today, pilot: private Slack channel. One threaded reply to a relevant question, silence on chatter, duplicates suppressed and plain-text source titles.",
+    "Internal: authenticated L1 chat. Same backend with a richer evidence view and clickable sources only with access.",
+    "Future: client-facing. Only approved, client-visible evidence enters retrieval, and weak evidence or a suspected bug goes to L1."
+   ],
+   "alt": "A synthetic Slack thread with a draft answer that is not sent to the customer, the internal chat evidence pane with access-checked source links, and three audience boundaries: pilot Slack channel, authenticated L1 chat and a future client-facing version.",
+   "draftRemoved": false,
+   "bg": "#f5f4f1"
+  },
+  {
+   "n": 7,
+   "name": "07 Judgment and trade-offs",
+   "file": "m07.webp",
+   "w": 2000,
+   "h": 1864,
+   "pill": "Judgment and trade-offs",
+   "heading": [
+    "Choices made",
+    "as constraints",
+    "emerged"
+   ],
+   "lede": "Each decision traded something away. These three shaped the pilot most.",
+   "text": [
+    "Judgment and trade-offs",
+    "Choices made as constraints emerged",
+    "Choice 1, distributed review instead of one reviewer for every note. Gained: domain expertise stays close to the content. Cost: needs named owners, evidence standards and escalation rules.",
+    "Choice 2, local search before shared vectors. Gained: fast, inexpensive and inspectable. Cost: semantic matching and a durable shared service need a separate rollout, benchmarked on real approved queries.",
+    "Choice 3, synthetic staging before live data. Gained: a shareable demo with no private data and no local setup. Cost: live Slack events need durable state, retries and background work.",
+    "Also considered: Qdrant or pgvector, NotebookLM and n8n, and swapping GPT or Claude behind one contract."
+   ],
+   "alt": "Three trade-offs shaped the pilot: distributed review, local search before shared vectors, and synthetic staging before approved live data, each with what it gained and what it costs, plus the options also considered.",
+   "draftRemoved": false,
+   "bg": "#0a0b0f"
+  },
+  {
+   "n": 8,
+   "name": "08 Outcomes and next steps",
+   "file": "m08.webp",
+   "w": 2000,
+   "h": 2560,
+   "pill": "Outcomes and next steps",
+   "heading": [
+    "What exists,",
+    "what is evidenced,",
+    "what comes next"
+   ],
+   "lede": "Every item carries a status. Nothing here is presented as a production launch.",
+   "text": [
+    "Outcomes and next steps",
+    "What exists, what is evidenced, what comes next",
+    "Built: interactive vault presentation.",
+    "Running: recurring meeting-note sync, deduplicated by source.",
+    "Verified: the Dec 4 run indexed the new day-three rule and returned it as the top result.",
+    "Verified: the Dec 7 run found a meeting with no work decisions and left the vault unchanged.",
+    "Built: local L1 prototype.",
+    "Pilot: private Slack channel, with full acceptance and runtime status unverified.",
+    "Staged: synthetic hosted demo, to be rechecked before sharing a live link.",
+    "Next: hosted pilot with approved knowledge.",
+    "Roadmap: synthetic demo, approved-evidence pilot, hosted retrieval service, client-facing deployment.",
+    "Not claimed: adoption, time saved, accuracy, return on investment or security guarantees.",
+    "The project made team knowledge easier to trace and reuse. Its strongest proof is the path from a meeting decision to a retrievable note, with ownership and evidence preserved along the way."
+   ],
+   "alt": "Eight status labels for what was built, running, verified, piloted, staged or next, a four-step roadmap, and the closing line about tracing a meeting decision to a retrievable note.",
+   "draftRemoved": false,
+   "bg": "#f5f4f1"
+  }
+ ],
+ "cover": {
+  "file": "cover.webp",
+  "w": 1616,
+  "h": 1264
+ },
+ "excluded": [],
+ "flags": [
+  "All data in the visuals is synthetic or reconstructed: the day-three campaign rule, the order-event blocker, the Slack thread and the graph. No private paths, names, message contents or tenant screenshots are shown.",
+  "The hosted pilot with real, approved knowledge, live Slack events and a hosted vector service are shown as next steps, not as shipped.",
+  "Confirm permission for the company name and the personal contribution wording before sharing publicly."
+ ]
+}
